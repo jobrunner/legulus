@@ -104,6 +104,15 @@ enum AppColor {
     /// camera. The icons differ in shape as well, never by colour alone.
     static let cameraActive = Color(uiColor: .systemYellow)
 
+    /// Backdrop of the photo viewer: black in Light and Dark, as in
+    /// Apple Photos, so the photo's own colours stand out.
+    static let photoViewerBackdrop = Color.black
+    /// Text and icons on the photo viewer's backdrop.
+    static let photoViewerText = Color.white
+    /// Secondary text on the backdrop (placeholder of a missing photo);
+    /// white at 70 % keeps well over 4.5:1 on black.
+    static let photoViewerTextSecondary = Color.white.opacity(0.7)
+
     // MARK: - Text
 
     /// Default body text colour. Black/white per scheme.

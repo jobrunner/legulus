@@ -42,8 +42,19 @@ struct PhotoStackBuilder {
                 photo: photo,
                 sampleCode: sample?.sampleID,
                 fieldtripID: fieldtrip?.id,
-                fieldtripTitle: fieldtrip.map { $0.title.isEmpty ? $0.collectingDay : $0.title }
+                fieldtripTitle: fieldtrip.map(Self.title(of:))
             )
         }
+    }
+
+    /// The fieldtrip's title, or its collecting day as a date in the
+    /// device locale when it has none.
+    static func title(of fieldtrip: LocalFieldtrip) -> String {
+        guard fieldtrip.title.isEmpty else { return fieldtrip.title }
+        let parser = DateFormatter()
+        parser.locale = Locale(identifier: "en_US_POSIX")
+        parser.dateFormat = "yyyy-MM-dd"
+        guard let day = parser.date(from: fieldtrip.collectingDay) else { return fieldtrip.collectingDay }
+        return day.formatted(.dateTime.day().month().year())
     }
 }

@@ -94,14 +94,14 @@ struct PhotoDetails: Equatable {
 
     private static func number(_ value: Any?) -> Double? {
         switch value {
-        case let n as NSNumber: n.doubleValue
-        case let s as String: Double(s)
+        case let number as NSNumber: number.doubleValue
+        case let text as String: Double(text)
         default: nil
         }
     }
 
     private static func nonEmpty(_ value: Any?) -> String? {
-        guard let s = (value as? String)?.trimmingCharacters(in: .whitespaces), !s.isEmpty else { return nil }
-        return s
+        guard let text = (value as? String)?.trimmingCharacters(in: .whitespaces), !text.isEmpty else { return nil }
+        return text
     }
 }

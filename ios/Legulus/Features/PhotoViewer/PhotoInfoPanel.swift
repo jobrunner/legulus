@@ -1,0 +1,259 @@
+import SwiftUI
+
+/// The part below the photo that a swipe up reveals: when it was taken,
+/// where it belongs (sample, fieldtrip), and what the file says about
+/// the camera, the position and itself.
+///
+/// The rows for sample and fieldtrip navigate there. Together with the
+/// chip on the photo this is one of the two ways to the owner that are
+/// being tried out side by side.
+struct PhotoInfoPanel: View {
+    let item: PhotoStackItem
+    /// Nil while still being read from the file.
+    let details: PhotoDetails?
+
+    private var takenAt: Date {
+        details?.capturedAt ?? item.photo.createdAt
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: AppSpacing.lg) {
+                header
+                if !item.links.isEmpty {
+                    AppCard { links }
+                }
+                if let details {
+                    if !cameraValues(details).isEmpty || details.cameraModel != nil {
+                        AppCard { camera(details) }
+                    }
+                    if let coordinate = details.coordinate {
+                        AppCard { position(coordinate) }
+                    }
+                    AppCard { file(details) }
+                } else {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(AppSpacing.lg)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(AppColor.surfaceGrouped)
+    }
+
+    // MARK: - sections
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.xxs) {
+            Text(takenAt.formatted(.dateTime.weekday(.wide).day().month(.wide).year()))
+                .font(AppFont.headline)
+                .foregroundStyle(AppColor.textPrimary)
+            Text(takenAt.formatted(.dateTime.hour().minute()))
+                .font(AppFont.subhead)
+                .foregroundStyle(AppColor.textSecondary)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private var links: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            ForEach(Array(item.links.enumerated()), id: \.element) { index, link in
+                if index > 0 { Divider() }
+                PhotoContextLinkRow(link: link)
+            }
+        }
+    }
+
+    private func camera(_ details: PhotoDetails) -> some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            SectionHeader(title: "Aufnahme")
+            if let model = details.cameraModel {
+                Text(model)
+                    .font(AppFont.body)
+                    .foregroundStyle(AppColor.textPrimary)
+            }
+            if let lens = details.lensModel {
+                Text(lens)
+                    .font(AppFont.footnote)
+                    .foregroundStyle(AppColor.textSecondary)
+            }
+            let values = cameraValues(details)
+            if !values.isEmpty {
+                ValuePairGrid(values)
+            }
+        }
+    }
+
+    private func position(_ coordinate: PhotoCoordinate) -> some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            SectionHeader(title: "Position laut Foto")
+            ValuePairGrid(positionValues(coordinate))
+        }
+    }
+
+    private func file(_ details: PhotoDetails) -> some View {
+        VStack(alignment: .leading, spacing: AppSpacing.sm) {
+            SectionHeader(title: "Datei")
+            ValuePairGrid(fileValues(details))
+            SyncStatusBadge(status: item.photo.syncStatus, compact: false)
+        }
+    }
+
+    // MARK: - values
+
+    private func cameraValues(_ details: PhotoDetails) -> [LabeledValue] {
+        var values: [LabeledValue] = []
+        if let focal = details.focalLength {
+            let text = Measurement(value: focal, unit: UnitLength.millimeters)
+                .formatted(Self.measurement(fractionDigits: 0 ... 1))
+            values.append(pair("focal", String(localized: "Brennweite"), text))
+        }
+        if let aperture = details.fNumber {
+            let number = aperture.formatted(.number.precision(.fractionLength(0 ... 1)))
+            values.append(LabeledValue(
+                id: "aperture",
+                label: String(localized: "Blende"),
+                value: "ƒ/\(number)",
+                spoken: String(localized: "Blende \(number)")
+            ))
+        }
+        if let exposure = details.exposureTime, exposure > 0 {
+            values.append(pair("exposure", String(localized: "Belichtung"), Self.exposureText(exposure)))
+        }
+        if let iso = details.iso {
+            values.append(pair("iso", "ISO", iso.formatted()))
+        }
+        return values
+    }
+
+    private func positionValues(_ coordinate: PhotoCoordinate) -> [LabeledValue] {
+        let decimals = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(6))
+        var values = [
+            pair("lat", String(localized: "Breite"), coordinate.latitude.formatted(decimals)),
+            pair("lon", String(localized: "Länge"), coordinate.longitude.formatted(decimals))
+        ]
+        if let altitude = coordinate.altitude {
+            let text = Measurement(value: altitude, unit: UnitLength.meters)
+                .formatted(Self.measurement(fractionDigits: 0 ... 0))
+            values.append(pair("alt", String(localized: "Höhe"), text))
+        }
+        return values
+    }
+
+    private func fileValues(_ details: PhotoDetails) -> [LabeledValue] {
+        var values: [LabeledValue] = []
+        if let width = details.pixelWidth, let height = details.pixelHeight {
+            values.append(LabeledValue(
+                id: "pixels",
+                label: String(localized: "Pixel"),
+                value: "\(width.formatted()) × \(height.formatted())",
+                spoken: String(localized: "\(width) mal \(height) Pixel")
+            ))
+            let megapixels = (Double(width * height) / 1_000_000).formatted(.number.precision(.fractionLength(0 ... 1)))
+            values.append(pair("mp", String(localized: "Auflösung"), String(localized: "\(megapixels) MP")))
+        }
+        if let size = details.fileSize {
+            values.append(pair("size", String(localized: "Größe"), size.formatted(.byteCount(style: .file))))
+        }
+        return values
+    }
+
+    private func pair(_ id: String, _ label: String, _ value: String) -> LabeledValue {
+        LabeledValue(id: id, label: label, value: value, spoken: "\(label) \(value)")
+    }
+
+    /// A length as given (mm stays mm), abbreviated unit.
+    private static func measurement(
+        fractionDigits: ClosedRange<Int>
+    ) -> Measurement<UnitLength>.FormatStyle {
+        .measurement(
+            width: .abbreviated,
+            usage: .asProvided,
+            numberFormatStyle: .number.precision(.fractionLength(fractionDigits))
+        )
+    }
+
+    /// „1/250 s“ below a second, „2 s“ above.
+    static func exposureText(_ seconds: Double) -> String {
+        if seconds < 1 {
+            let denominator = Int((1 / seconds).rounded())
+            return "1/\(denominator) s"
+        }
+        return "\(seconds.formatted(.number.precision(.fractionLength(0 ... 1)))) s"
+    }
+}
+
+/// A row that navigates to a photo's sample or fieldtrip.
+struct PhotoContextLinkRow: View {
+    let link: PhotoContextLink
+
+    var body: some View {
+        NavigationLink {
+            PhotoContextLinkDestination(link: link)
+        } label: {
+            HStack(spacing: AppSpacing.md) {
+                Image(systemName: PhotoContextLinkStyle.systemImage(for: link))
+                    .foregroundStyle(AppColor.brandPrimaryText)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: AppSpacing.xxs) {
+                    Text(PhotoContextLinkStyle.kind(for: link))
+                        .font(AppFont.caption)
+                        .foregroundStyle(AppColor.textSecondary)
+                    Text(PhotoContextLinkStyle.name(for: link))
+                        .font(AppFont.body)
+                        .foregroundStyle(AppColor.textPrimary)
+                }
+                Spacer(minLength: AppSpacing.sm)
+                Image(systemName: "chevron.right")
+                    .font(AppFont.footnote)
+                    .foregroundStyle(AppColor.textTertiary)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: AppSpacing.xxl + AppSpacing.md)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Where a `PhotoContextLink` leads.
+struct PhotoContextLinkDestination: View {
+    let link: PhotoContextLink
+
+    var body: some View {
+        switch link {
+        case let .sample(id, _):
+            SampleEditorView(sampleID: id)
+        case let .fieldtrip(id, _):
+            FieldtripDetailView(fieldtripID: id)
+        }
+    }
+}
+
+/// Symbol and texts of a `PhotoContextLink`, shared by the chip on the
+/// photo and the rows in the info panel.
+enum PhotoContextLinkStyle {
+    static func systemImage(for link: PhotoContextLink) -> String {
+        switch link {
+        case .sample: "testtube.2"
+        case .fieldtrip: "calendar.badge.clock"
+        }
+    }
+
+    static func kind(for link: PhotoContextLink) -> LocalizedStringKey {
+        switch link {
+        case .sample: "Probe"
+        case .fieldtrip: "Exkursion"
+        }
+    }
+
+    static func name(for link: PhotoContextLink) -> String {
+        switch link {
+        case let .sample(_, code): code
+        case let .fieldtrip(_, title): title
+        }
+    }
+}

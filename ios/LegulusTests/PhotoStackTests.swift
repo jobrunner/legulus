@@ -14,7 +14,12 @@ final class PhotoStackTests: XCTestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
         database = try Database(inMemory: ())
-        samples = LocalSampleStore(database: database, userId: "user-a", timeZone: berlin, settings: { SampleIDSettings(cutoffHour: 5) })
+        samples = LocalSampleStore(
+            database: database,
+            userId: "user-a",
+            timeZone: berlin,
+            settings: { SampleIDSettings(cutoffHour: 5) }
+        )
         photos = LocalPhotoStore(database: database)
         builder = PhotoStackBuilder(
             photos: photos,

@@ -66,7 +66,8 @@ final class PhotoDetailsTests: XCTestCase {
     }
 
     private static func jpeg(properties: [CFString: Any]) throws -> Data {
-        let source = try XCTUnwrap(CGImageSourceCreateWithData(PhotoStorageTests.jpeg(width: 32, height: 32) as CFData, nil))
+        let plain = try PhotoStorageTests.jpeg(width: 32, height: 32)
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(plain as CFData, nil))
         let data = NSMutableData()
         let dest = try XCTUnwrap(CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil))
         CGImageDestinationAddImageFromSource(dest, source, 0, properties as CFDictionary)

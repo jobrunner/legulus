@@ -26,7 +26,9 @@ struct PhotoStackItem: Identifiable, Equatable {
     let fieldtripID: String?
     let fieldtripTitle: String?
 
-    var id: String { photo.id }
+    var id: String {
+        photo.id
+    }
 
     /// Sample first, then fieldtrip; only what could be resolved.
     var links: [PhotoContextLink] {

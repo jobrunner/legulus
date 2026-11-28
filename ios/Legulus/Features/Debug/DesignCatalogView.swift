@@ -153,6 +153,9 @@
                 .init(name: "cameraScrimStrong", color: AppColor.cameraScrimStrong),
                 .init(name: "cameraScrimText", color: AppColor.cameraScrimText),
                 .init(name: "cameraActive", color: AppColor.cameraActive),
+                .init(name: "photoViewerBackdrop", color: AppColor.photoViewerBackdrop),
+                .init(name: "photoViewerText", color: AppColor.photoViewerText),
+                .init(name: "photoViewerTextSecondary", color: AppColor.photoViewerTextSecondary),
                 .init(name: "separator", color: AppColor.separator),
                 .init(name: "outlineSubtle", color: AppColor.outlineSubtle)
             ]

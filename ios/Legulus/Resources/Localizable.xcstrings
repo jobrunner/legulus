@@ -4,6 +4,9 @@
     "" : {
 
     },
+    "%@ MP" : {
+
+    },
     "%@ · vorläufig" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14,6 +17,9 @@
           }
         }
       }
+    },
+    "%lld mal %lld Pixel" : {
+
     },
     "Auf diesem Gerät gibt es keine Kamera." : {
       "extractionState" : "manual",
@@ -26,6 +32,15 @@
         }
       }
     },
+    "Auflösung" : {
+
+    },
+    "Aufnahme" : {
+
+    },
+    "Belichtung" : {
+
+    },
     "Bitte eine gültige Koordinate eingeben." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -36,6 +51,18 @@
           }
         }
       }
+    },
+    "Blende" : {
+
+    },
+    "Blende %@" : {
+
+    },
+    "Breite" : {
+
+    },
+    "Brennweite" : {
+
     },
     "Das Foto konnte nicht aufgenommen werden." : {
       "extractionState" : "manual",
@@ -58,6 +85,15 @@
           }
         }
       }
+    },
+    "Datei" : {
+
+    },
+    "Details anzeigen" : {
+
+    },
+    "Details ausblenden" : {
+
     },
     "Die Kamera lässt sich nicht einrichten." : {
       "extractionState" : "manual",
@@ -114,6 +150,12 @@
         }
       }
     },
+    "Exkursion" : {
+
+    },
+    "Foto" : {
+
+    },
     "Foto %lld aufgenommen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -124,6 +166,9 @@
           }
         }
       }
+    },
+    "Foto %lld von %lld" : {
+
     },
     "Foto nicht gespeichert" : {
       "extractionState" : "manual",
@@ -136,6 +181,12 @@
         }
       }
     },
+    "Foto nicht verfügbar" : {
+
+    },
+    "Foto zu Probe %@" : {
+
+    },
     "Fotos aus der Galerie nicht übernommen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -146,6 +197,9 @@
           }
         }
       }
+    },
+    "Größe" : {
+
     },
     "Keine Verbindung zu Ortus. Bitte später erneut versuchen." : {
       "extractionState" : "manual",
@@ -191,6 +245,9 @@
         }
       }
     },
+    "Länge" : {
+
+    },
     "Legulus darf die Kamera nicht benutzen." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -201,6 +258,12 @@
           }
         }
       }
+    },
+    "Öffnet das Foto" : {
+
+    },
+    "Öffnet die Zuordnung des Fotos" : {
+
     },
     "Ortsangaben eingeben" : {
       "extractionState" : "manual",
@@ -256,6 +319,12 @@
           }
         }
       }
+    },
+    "Pixel" : {
+
+    },
+    "Position laut Foto" : {
+
     },
     "– (leer lassen)" : {
       "extractionState" : "manual",

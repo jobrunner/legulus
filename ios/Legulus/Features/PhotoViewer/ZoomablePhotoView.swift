@@ -1,0 +1,199 @@
+import SwiftUI
+import UIKit
+
+/// One page of the photo viewer: the photo fitted to the page, with
+/// pinch and double-tap zoom, panning while zoomed, a single tap and a
+/// vertical swipe reported to the screen.
+///
+/// UIKit because `UIScrollView` brings the zoom physics of Apple Photos
+/// (rubber band, centring, panning to the edges); in SwiftUI that is a
+/// lot of hand-made gesture code that fights the paging `ScrollView`.
+///
+/// Gestures:
+/// - double tap zooms in around the tapped point, or back out;
+/// - single tap (waits for the double tap to fail) → `onSingleTap`;
+/// - vertical swipe, only unzoomed and only when it starts mostly
+///   vertical → `onVerticalPan`/`onVerticalPanEnded`. A horizontal
+///   swipe is left to the paging `ScrollView`.
+struct ZoomablePhotoView: UIViewRepresentable {
+    let image: UIImage?
+    /// Called when the zoom crosses the unzoomed state, true = zoomed.
+    var onZoomChange: (Bool) -> Void = { _ in }
+    var onSingleTap: () -> Void = {}
+    /// Vertical translation in points, negative = up.
+    var onVerticalPan: (CGFloat) -> Void = { _ in }
+    /// Translation and velocity (points per second) at the end.
+    var onVerticalPanEnded: (CGFloat, CGFloat) -> Void = { _, _ in }
+
+    func makeUIView(context: Context) -> ZoomingImageScrollView {
+        let view = ZoomingImageScrollView()
+        view.callbacks = self
+        return view
+    }
+
+    func updateUIView(_ view: ZoomingImageScrollView, context: Context) {
+        view.callbacks = self
+        if view.image !== image {
+            view.image = image
+        }
+    }
+}
+
+/// The scroll view behind `ZoomablePhotoView`.
+final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizerDelegate {
+    /// Zoom a double tap goes to, relative to the fitted size.
+    private static let doubleTapScale: CGFloat = 2.5
+    private static let maxScale: CGFloat = 4
+
+    var callbacks: ZoomablePhotoView?
+
+    var image: UIImage? {
+        didSet {
+            imageView.image = image
+            setZoomScale(minimumZoomScale, animated: false)
+            needsFit = true
+            setNeedsLayout()
+        }
+    }
+
+    private let imageView = UIImageView()
+    private var needsFit = true
+    private var lastBoundsSize: CGSize = .zero
+    private var reportedZoomed = false
+    private lazy var verticalPan = UIPanGestureRecognizer(target: self, action: #selector(handleVerticalPan(_:)))
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        delegate = self
+        backgroundColor = .clear
+        showsVerticalScrollIndicator = false
+        showsHorizontalScrollIndicator = false
+        contentInsetAdjustmentBehavior = .never
+        decelerationRate = .fast
+        minimumZoomScale = 1
+        maximumZoomScale = Self.maxScale
+        bouncesZoom = true
+        // Unzoomed there is nothing to scroll; the pan would only steal
+        // the horizontal swipe from the paging ScrollView around us.
+        isScrollEnabled = false
+
+        imageView.contentMode = .scaleAspectFit
+        imageView.clipsToBounds = true
+        addSubview(imageView)
+
+        let doubleTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap(_:)))
+        doubleTap.numberOfTapsRequired = 2
+        addGestureRecognizer(doubleTap)
+
+        let singleTap = UITapGestureRecognizer(target: self, action: #selector(handleSingleTap))
+        singleTap.require(toFail: doubleTap)
+        addGestureRecognizer(singleTap)
+
+        verticalPan.delegate = self
+        addGestureRecognizer(verticalPan)
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        nil
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if bounds.size != lastBoundsSize {
+            lastBoundsSize = bounds.size
+            // Size changed (rotation): start over unzoomed.
+            setZoomScale(minimumZoomScale, animated: false)
+            needsFit = true
+        }
+        if needsFit, zoomScale == minimumZoomScale {
+            needsFit = false
+            let fitted = fittedSize()
+            imageView.frame = CGRect(origin: .zero, size: fitted)
+            contentSize = fitted
+        }
+        centerContent()
+    }
+
+    // MARK: - UIScrollViewDelegate
+
+    func viewForZooming(in _: UIScrollView) -> UIView? {
+        imageView
+    }
+
+    func scrollViewDidZoom(_: UIScrollView) {
+        centerContent()
+        let zoomed = zoomScale > minimumZoomScale + 0.01
+        isScrollEnabled = zoomed
+        if zoomed != reportedZoomed {
+            reportedZoomed = zoomed
+            callbacks?.onZoomChange(zoomed)
+        }
+    }
+
+    // MARK: - UIGestureRecognizerDelegate
+
+    override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+        guard recognizer === verticalPan else {
+            return super.gestureRecognizerShouldBegin(recognizer)
+        }
+        guard zoomScale <= minimumZoomScale + 0.01 else { return false }
+        let velocity = verticalPan.velocity(in: self)
+        return abs(velocity.y) > abs(velocity.x)
+    }
+
+    // MARK: - gestures
+
+    @objc private func handleSingleTap() {
+        callbacks?.onSingleTap()
+    }
+
+    @objc private func handleDoubleTap(_ recognizer: UITapGestureRecognizer) {
+        if zoomScale > minimumZoomScale + 0.01 {
+            setZoomScale(minimumZoomScale, animated: true)
+            return
+        }
+        let point = recognizer.location(in: imageView)
+        let scale = min(Self.doubleTapScale, maximumZoomScale)
+        let size = CGSize(width: bounds.width / scale, height: bounds.height / scale)
+        let rect = CGRect(
+            x: point.x - size.width / 2,
+            y: point.y - size.height / 2,
+            width: size.width,
+            height: size.height
+        )
+        zoom(to: rect, animated: true)
+    }
+
+    @objc private func handleVerticalPan(_ recognizer: UIPanGestureRecognizer) {
+        let translation = recognizer.translation(in: self).y
+        switch recognizer.state {
+        case .changed:
+            callbacks?.onVerticalPan(translation)
+        case .ended:
+            callbacks?.onVerticalPanEnded(translation, recognizer.velocity(in: self).y)
+        case .cancelled, .failed:
+            callbacks?.onVerticalPanEnded(0, 0)
+        default:
+            break
+        }
+    }
+
+    // MARK: - layout
+
+    /// The image's size fitted into the bounds, keeping its aspect.
+    private func fittedSize() -> CGSize {
+        guard let image, image.size.width > 0, image.size.height > 0,
+              bounds.width > 0, bounds.height > 0
+        else { return bounds.size }
+        let scale = min(bounds.width / image.size.width, bounds.height / image.size.height)
+        return CGSize(width: image.size.width * scale, height: image.size.height * scale)
+    }
+
+    /// Centres the image while it is smaller than the bounds.
+    private func centerContent() {
+        let horizontal = max(0, (bounds.width - contentSize.width) / 2)
+        let vertical = max(0, (bounds.height - contentSize.height) / 2)
+        contentInset = UIEdgeInsets(top: vertical, left: horizontal, bottom: vertical, right: horizontal)
+    }
+}
