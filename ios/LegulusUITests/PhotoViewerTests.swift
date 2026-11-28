@@ -42,6 +42,9 @@ final class PhotoViewerTests: XCTestCase {
         thumb.tap()
         let page = app.images["Foto 1 von 1"]
         XCTAssertTrue(page.waitForExistence(timeout: 5), "Viewer öffnet nicht")
+        // Die Leisten sind gleich mit dem Öffnen da, nicht erst danach.
+        XCTAssertTrue(app.buttons["Details"].exists, "Werkzeugleiste fehlt beim Öffnen")
+        XCTAssertTrue(app.buttons["Löschen"].exists, "Löschen fehlt in der Werkzeugleiste")
         XCTAssertFalse(
             app.buttons.matching(Self.sampleChip).firstMatch.exists,
             "In der eigenen Probe gehört kein Probe-Chip aufs Foto"
@@ -59,8 +62,7 @@ final class PhotoViewerTests: XCTestCase {
     }
 
     /// Aus der Fotoliste: Stack über alle Fotos, Chip zur Probe; blättern
-    /// ohne Umlauf, Zoom, Leisten ausblenden, Chip öffnet die Probe,
-    /// nach unten wischen schließt.
+    /// ohne Umlauf, Zoom, Leisten ausblenden.
     @MainActor
     private func checkViewerFromGallery(_ app: XCUIApplication) {
         let photosRow = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Fotos'")).firstMatch
@@ -102,6 +104,16 @@ final class PhotoViewerTests: XCTestCase {
         second.tap()
         XCTAssertTrue(chip.waitForExistence(timeout: 3), "Zweiter Tap blendet den Chip nicht wieder ein")
 
+        checkLinkClosingAndDelete(app, tile: tile, chip: chip)
+    }
+
+    /// Chip öffnet die Probe; nach unten wischen und zusammenkneifen
+    /// schließen den Viewer; löschen mit Rückfrage.
+    @MainActor
+    private func checkLinkClosingAndDelete(_ app: XCUIApplication, tile: XCUIElement, chip: XCUIElement) {
+        let first = app.images["Foto 1 von 2"]
+        let second = app.images["Foto 2 von 2"]
+
         // Der Chip schließt den Viewer und öffnet die Probe; zurück geht
         // es in die Fotoliste.
         chip.tap()
@@ -122,6 +134,23 @@ final class PhotoViewerTests: XCTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: 5), "Fotoliste reagiert nach dem Schließen nicht")
         app.buttons["Zurück"].tap()
         XCTAssertTrue(first.waitForNonExistence(timeout: 5), "„Zurück“ schließt den Viewer nicht")
+
+        // Zusammenkneifen schließt wie Wischen nach unten.
+        tile.tap()
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        first.pinch(withScale: 0.4, velocity: -2)
+        XCTAssertTrue(first.waitForNonExistence(timeout: 5), "Zusammenkneifen schließt den Viewer nicht")
+
+        // Löschen mit Rückfrage: es bleibt das andere Foto.
+        tile.tap()
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        app.buttons["Löschen"].tap()
+        let confirm = app.sheets.buttons["Löschen"].exists
+            ? app.sheets.buttons["Löschen"]
+            : app.buttons.matching(NSPredicate(format: "label == 'Löschen'")).element(boundBy: 1)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Rückfrage zum Löschen fehlt")
+        confirm.tap()
+        XCTAssertTrue(app.images["Foto 1 von 1"].waitForExistence(timeout: 5), "Gelöschtes Foto bleibt im Viewer")
     }
 
     // MARK: - helpers

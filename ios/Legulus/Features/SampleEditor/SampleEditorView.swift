@@ -271,6 +271,8 @@ private struct SampleEditorContent: View {
         }
         .photoViewer($photoViewerRequest) { id in
             photoViewerFocus = id
+        } onDelete: { item in
+            viewModel.deletePhoto(id: item.id)
         }
         .confirmationDialog("Foto löschen?", isPresented: deletePromptBinding, titleVisibility: .visible) {
             Button("Löschen", role: .destructive) {
@@ -1042,7 +1044,7 @@ private struct SavedPhotoThumbnail: View {
         .accessibilityElement()
         .accessibilityLabel(label)
         .accessibilityAddTraits(.isImage)
-        .photoViewerSource(id: photoID, image: image)
+        .photoViewerSource(id: photoID, image: image, cornerRadius: AppRadius.md)
         .task(id: relativePath) { await load() }
     }
 

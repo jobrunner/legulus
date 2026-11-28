@@ -26,11 +26,14 @@ final class PhotoViewerPresenter {
     /// The decoded thumbnails, by photo id: the opening flight starts
     /// with them while the viewer decodes the large picture.
     @ObservationIgnored var images: [String: UIImage] = [:]
+    /// Corner radius of each thumbnail: the flight rounds its corners
+    /// on the way into it, so nothing snaps on landing.
+    @ObservationIgnored var cornerRadii: [String: CGFloat] = [:]
 }
 
 extension EnvironmentValues {
-    /// Set by `photoViewer(_:onCurrentChange:)`, read by
-    /// `photoViewerSource(id:image:)`.
+    /// Set by `photoViewer(_:onCurrentChange:onDelete:)`, read by
+    /// `photoViewerSource(id:image:cornerRadius:)`.
     @Entry var photoViewerPresenter: PhotoViewerPresenter?
 }
 
@@ -48,8 +51,7 @@ extension EnvironmentValues {
 private struct PhotoViewerPresentation: ViewModifier {
     @Binding var request: PhotoViewerRequest?
     let onCurrentChange: (String) -> Void
-
-    @Environment(\.colorScheme) private var colorScheme
+    let onDelete: (PhotoStackItem) -> Bool
     @State private var presenter = PhotoViewerPresenter()
     @State private var window = PhotoViewerWindow()
     @State private var isPresented = false
@@ -75,7 +77,7 @@ private struct PhotoViewerPresentation: ViewModifier {
                 stack: request.stack,
                 startPhotoID: request.startPhotoID,
                 presenter: presenter,
-                panelColorScheme: colorScheme,
+                onDelete: onDelete,
                 onCurrentChange: { id in
                     presenter.hiddenPhotoID = id
                     onCurrentChange(id)
@@ -106,6 +108,7 @@ private struct PhotoViewerPresentation: ViewModifier {
 private struct PhotoViewerSource: ViewModifier {
     let id: String
     let image: UIImage?
+    let cornerRadius: CGFloat
 
     @Environment(\.photoViewerPresenter) private var presenter
 
@@ -119,6 +122,7 @@ private struct PhotoViewerSource: ViewModifier {
             }
             .onChange(of: image, initial: true) { _, image in
                 presenter?.images[id] = image
+                presenter?.cornerRadii[id] = cornerRadius
             }
         // Frames are not dropped on disappear: opening the cover reports
         // the list as disappeared without moving it. A frame left over
@@ -131,15 +135,19 @@ extension View {
     /// Opens the photo viewer for `request`; see `PhotoViewerPresentation`.
     /// `onCurrentChange` gets the photo on screen, so the caller can
     /// scroll its thumbnail into view for the flight back.
+    /// `onDelete` deletes a photo from the viewer's trash button (after
+    /// the viewer asked) and refreshes the caller; false when it failed.
     func photoViewer(
         _ request: Binding<PhotoViewerRequest?>,
-        onCurrentChange: @escaping (String) -> Void = { _ in }
+        onCurrentChange: @escaping (String) -> Void = { _ in },
+        onDelete: @escaping (PhotoStackItem) -> Bool
     ) -> some View {
-        modifier(PhotoViewerPresentation(request: request, onCurrentChange: onCurrentChange))
+        modifier(PhotoViewerPresentation(request: request, onCurrentChange: onCurrentChange, onDelete: onDelete))
     }
 
-    /// Marks a thumbnail the photo viewer flies from and back to.
-    func photoViewerSource(id: String, image: UIImage?) -> some View {
-        modifier(PhotoViewerSource(id: id, image: image))
+    /// Marks a thumbnail the photo viewer flies from and back to;
+    /// `cornerRadius` is the thumbnail's, for a seamless landing.
+    func photoViewerSource(id: String, image: UIImage?, cornerRadius: CGFloat) -> some View {
+        modifier(PhotoViewerSource(id: id, image: image, cornerRadius: cornerRadius))
     }
 }

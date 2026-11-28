@@ -12,6 +12,8 @@ struct PhotoViewerPage: View {
     var onSingleTap: () -> Void
     var onVerticalPan: (CGSize) -> Void
     var onVerticalPanEnded: (CGSize, CGPoint) -> Void
+    var onPinchShrink: (CGFloat) -> Void
+    var onPinchClose: (CGFloat) -> Void
 
     @State private var image: UIImage?
     @State private var failed = false
@@ -23,7 +25,9 @@ struct PhotoViewerPage: View {
                 onZoomChange: onZoomChange,
                 onSingleTap: onSingleTap,
                 onVerticalPan: onVerticalPan,
-                onVerticalPanEnded: onVerticalPanEnded
+                onVerticalPanEnded: onVerticalPanEnded,
+                onPinchShrink: onPinchShrink,
+                onPinchClose: onPinchClose
             )
             if image == nil, placeholder == nil {
                 if failed {
@@ -34,11 +38,10 @@ struct PhotoViewerPage: View {
                         Text("Foto nicht verfügbar")
                             .font(AppFont.subhead)
                     }
-                    .foregroundStyle(AppColor.photoViewerTextSecondary)
+                    .foregroundStyle(AppColor.textSecondary)
                     .allowsHitTesting(false)
                 } else {
                     ProgressView()
-                        .tint(AppColor.photoViewerText)
                         .allowsHitTesting(false)
                 }
             }
@@ -63,7 +66,7 @@ struct PhotoViewerPage: View {
     }
 }
 
-/// The link on the photo itself: „Probe 261127/3“. One of the two ways
+/// The link above the filmstrip: „Probe 261127/3“. One of the two ways
 /// to the owner being tried out (the other: the rows in the info panel).
 struct PhotoContextChip: View {
     let link: PhotoContextLink
@@ -81,10 +84,9 @@ struct PhotoContextChip: View {
                 Text(PhotoContextLinkStyle.name(for: link))
                     .font(AppFont.caption.monospacedDigit())
             }
-            .foregroundStyle(AppColor.photoViewerText)
-            .padding(.horizontal, AppSpacing.md)
+            .foregroundStyle(AppColor.textPrimary)
             .frame(minHeight: minTapTarget)
-            .background(.ultraThinMaterial, in: Capsule())
+            .appChipStyle(fill: AppColor.surfaceSecondary)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)

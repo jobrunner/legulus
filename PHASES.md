@@ -1317,6 +1317,9 @@ Ein Tap auf ein Foto öffnet es groß auf schwarzem Grund, wie in Apple Fotos: s
 - [x] Foto-Stack und Foto-Details aus EXIF (Unit-Tests)
 - [x] Viewer mit Zoom-Übergang, Paging, Zoom, Info-Bereich
 - [x] Einstiege Fotoliste und Sample-Editor (UI-Test `PhotoViewerTests`)
+- [x] Viewer als eigenes Fenster über der Liste mit eigener Zoom-Animation (keine privaten APIs, kein weißer Zwischenbildschirm)
+- [x] Feinschliff nach Jos Test: helle Startansicht mit Filmstreifen und Werkzeugleiste (Teilen und Favorit als Platzhalter, Info, Löschen mit Rückfrage), Tap für Schwarz, Zusammenkneifen schließt, runde Ecken im Rückflug, Leisten erscheinen mit dem Öffnen
 - [ ] Jo entscheidet nach dem Ausprobieren: Zuordnungs-Link als Chip auf dem Foto oder als Zeilen im Info-Bereich (beides ist eingebaut)
 - [ ] Speicherung und Format der Foto-Metadaten (eigene Anforderung)
+- [ ] Teilen und Favorit (eigene Anforderungen; Favorit braucht Feld im Backend)
 - [ ] Weitere Stacks: Exkursion, Specimen, Fundort, Pflanzenplot

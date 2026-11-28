@@ -15,7 +15,10 @@ import UIKit
 /// - vertical swipe, only unzoomed and only when it starts mostly
 ///   vertical → `onVerticalPan`/`onVerticalPanEnded`, reported with
 ///   both axes so a photo being swiped away can follow the finger. A
-///   horizontal swipe is left to the paging `ScrollView`.
+///   horizontal swipe is left to the paging `ScrollView`;
+/// - pinching in below the fitted size shrinks the photo
+///   (`onPinchShrink`, relative size) and, released small enough,
+///   closes the viewer (`onPinchClose`), as a swipe down does.
 struct ZoomablePhotoView: UIViewRepresentable {
     let image: UIImage?
     /// Called when the zoom crosses the unzoomed state, true = zoomed.
@@ -25,6 +28,12 @@ struct ZoomablePhotoView: UIViewRepresentable {
     var onVerticalPan: (CGSize) -> Void = { _ in }
     /// Translation and velocity (points per second) at the end.
     var onVerticalPanEnded: (CGSize, CGPoint) -> Void = { _, _ in }
+    /// Size relative to the fitted photo while pinched in below it; 1
+    /// once it is back.
+    var onPinchShrink: (CGFloat) -> Void = { _ in }
+    /// Pinch released below `ZoomingImageScrollView.closingScale`, with
+    /// the relative size at that moment.
+    var onPinchClose: (CGFloat) -> Void = { _ in }
 
     func makeUIView(context: Context) -> ZoomingImageScrollView {
         let view = ZoomingImageScrollView()
@@ -45,6 +54,8 @@ final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
     /// Zoom a double tap goes to, relative to the fitted size.
     private static let doubleTapScale: CGFloat = 2.5
     private static let maxScale: CGFloat = 4
+    /// A pinch released below this size (relative to fitted) closes.
+    static let closingScale: CGFloat = 0.85
 
     var callbacks: ZoomablePhotoView?
 
@@ -61,6 +72,7 @@ final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
     private var needsFit = true
     private var lastBoundsSize: CGSize = .zero
     private var reportedZoomed = false
+    private var reportedShrink = false
     private lazy var verticalPan = UIPanGestureRecognizer(target: self, action: #selector(handleVerticalPan(_:)))
 
     override init(frame: CGRect) {
@@ -92,6 +104,11 @@ final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
 
         verticalPan.delegate = self
         addGestureRecognizer(verticalPan)
+
+        // Own selector name: UIScrollView has a private `handlePinch:` of
+        // its own, and an @objc method of that name would silently replace
+        // it and switch zooming off.
+        pinchGestureRecognizer?.addTarget(self, action: #selector(reportPinch(_:)))
     }
 
     @available(*, unavailable)
@@ -164,6 +181,28 @@ final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
             height: size.height
         )
         zoom(to: rect, animated: true)
+    }
+
+    /// Pinching in below the fitted size (UIKit's rubber band) is
+    /// reported only from the finger gesture itself, never from zoom
+    /// changes UIKit makes on its own.
+    @objc private func reportPinch(_ recognizer: UIPinchGestureRecognizer) {
+        let relative = zoomScale / minimumZoomScale
+        switch recognizer.state {
+        case .changed where relative < 1:
+            reportedShrink = true
+            callbacks?.onPinchShrink(relative)
+        case .ended where relative < Self.closingScale:
+            reportedShrink = false
+            callbacks?.onPinchClose(relative)
+        case .ended, .cancelled, .failed:
+            if reportedShrink {
+                reportedShrink = false
+                callbacks?.onPinchShrink(1)
+            }
+        default:
+            break
+        }
     }
 
     @objc private func handleVerticalPan(_ recognizer: UIPanGestureRecognizer) {

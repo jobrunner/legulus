@@ -1,64 +1,121 @@
 import SwiftUI
 
-/// The photo viewer's bars: back button and capture date at the top,
-/// the link chip at the bottom. Laid out in the safe area, over the
-/// full-screen stage.
+/// The photo viewer's bars, laid out in the safe area over the
+/// full-screen stage: back button and capture date at the top; the
+/// link chip, the filmstrip and the toolbar (share, favourite, info,
+/// delete) at the bottom.
+///
+/// Share and favourite are placeholders for now (disabled): sharing and
+/// storing a favourite come with requirements of their own.
 struct PhotoViewerChrome: View {
-    let item: PhotoStackItem
-    let takenAt: Date
+    let items: [PhotoStackItem]
+    @Binding var currentID: String?
+    let takenAt: Date?
     /// The date is hidden while the info panel shows it.
     let showsTitle: Bool
+    /// Chip, filmstrip and toolbar; hidden while the info panel is up.
+    let showsBottom: Bool
     /// The chip's link; nil hides the chip.
     let link: PhotoContextLink?
+    let infoShown: Bool
     /// Closes the viewer; with a link the entry screen opens it.
     let onClose: (PhotoContextLink?) -> Void
+    let onToggleInfo: () -> Void
+    let onDelete: () -> Void
 
     private let minTapTarget: CGFloat = 44
 
     var body: some View {
         VStack(spacing: 0) {
-            ZStack {
-                if showsTitle {
-                    title
-                        .padding(.horizontal, minTapTarget + AppSpacing.lg)
-                }
-                HStack {
-                    Button {
-                        onClose(nil)
-                    } label: {
-                        Image(systemName: "chevron.backward")
-                            .font(AppFont.bodyEmphasized)
-                            .frame(minWidth: minTapTarget, minHeight: minTapTarget)
-                            .background(.ultraThinMaterial, in: Circle())
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Zurück")
-                    Spacer()
-                }
-            }
-            .padding(.horizontal, AppSpacing.lg)
-            .foregroundStyle(AppColor.photoViewerText)
-
+            topBar
             Spacer()
-
-            if let link {
-                PhotoContextChip(link: link) { onClose(link) }
-                    .padding(.bottom, AppSpacing.lg)
-                    .transition(.opacity)
+            if showsBottom {
+                bottomBar
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
     }
 
-    private var title: some View {
+    // MARK: - top
+
+    private var topBar: some View {
+        ZStack {
+            if showsTitle, let takenAt {
+                title(takenAt)
+                    .padding(.horizontal, minTapTarget + AppSpacing.lg)
+            }
+            HStack {
+                Button {
+                    onClose(nil)
+                } label: {
+                    Image(systemName: "chevron.backward")
+                        .font(AppFont.bodyEmphasized)
+                        .frame(minWidth: minTapTarget, minHeight: minTapTarget)
+                        .background(.regularMaterial, in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Zurück")
+                Spacer()
+            }
+        }
+        .padding(.horizontal, AppSpacing.lg)
+        .foregroundStyle(AppColor.textPrimary)
+    }
+
+    private func title(_ date: Date) -> some View {
         VStack(spacing: 0) {
-            Text(takenAt.formatted(.dateTime.day().month(.wide).year()))
+            Text(date.formatted(.dateTime.day().month(.wide).year()))
                 .font(AppFont.bodyEmphasized)
-            Text(takenAt.formatted(.dateTime.hour().minute()))
+            Text(date.formatted(.dateTime.hour().minute()))
                 .font(AppFont.caption)
+                .foregroundStyle(AppColor.textSecondary)
         }
         .multilineTextAlignment(.center)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+    }
+
+    // MARK: - bottom
+
+    private var bottomBar: some View {
+        VStack(spacing: AppSpacing.sm) {
+            if let link {
+                PhotoContextChip(link: link) { onClose(link) }
+            }
+            PhotoFilmstrip(items: items, currentID: $currentID)
+            toolbar
+        }
+        .padding(.top, AppSpacing.sm)
+        .background(.bar)
+    }
+
+    private var toolbar: some View {
+        HStack {
+            toolButton("square.and.arrow.up", label: "Teilen", action: {})
+                .disabled(true)
+            Spacer()
+            toolButton("heart", label: "Favorit", action: {})
+                .disabled(true)
+            toolButton(infoShown ? "info.circle.fill" : "info.circle", label: "Details", action: onToggleInfo)
+                .accessibilityValue(infoShown ? Text("eingeblendet") : Text("ausgeblendet"))
+            Spacer()
+            toolButton("trash", label: "Löschen", action: onDelete)
+        }
+        .padding(.horizontal, AppSpacing.lg)
+    }
+
+    private func toolButton(
+        _ systemImage: String,
+        label: LocalizedStringKey,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(AppFont.headline)
+                .frame(minWidth: minTapTarget, minHeight: minTapTarget)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(label))
     }
 }

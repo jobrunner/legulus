@@ -21,7 +21,7 @@ enum AppMotion {
     /// A photo flying between its thumbnail and full screen (photo
     /// viewer): quick, no overshoot, so the photo lands exactly on the
     /// thumbnail.
-    static let photoZoom: Animation = .spring(duration: 0.35, bounce: 0)
+    static let photoZoom: Animation = .spring(duration: 0.28, bounce: 0)
 
     /// Wraps an animation with the user's Reduce-Motion setting in
     /// mind. Pass the env value from

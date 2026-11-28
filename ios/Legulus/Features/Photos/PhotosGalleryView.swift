@@ -57,10 +57,26 @@ struct PhotosGalleryScreen: View {
                 // Keep the photo on screen in the viewer visible in the
                 // grid, so closing flies back into its tile.
                 proxy.scrollTo(id, anchor: .center)
+            } onDelete: { item in
+                delete(item)
             }
         }
         .navigationTitle("Fotos")
         .task { reload() }
+    }
+
+    /// Deletes a photo from the viewer (`PhotoDeletion`) and reloads.
+    private func delete(_ item: PhotoStackItem) -> Bool {
+        do {
+            try PhotoDeletion(photos: container.photos, samples: container.store)
+                .delete(photoID: item.id, sampleID: item.photo.sampleId)
+        } catch {
+            Log.persistence.error("photo delete failed: \(error.localizedDescription)")
+            return false
+        }
+        reload()
+        container.sync.kick()
+        return true
     }
 
     private func reload() {
@@ -120,7 +136,7 @@ private struct GalleryTile: View {
         .contentShape(Rectangle())
         // Decorative: the button around the tile carries the label.
         .accessibilityHidden(true)
-        .photoViewerSource(id: photo.id, image: image)
+        .photoViewerSource(id: photo.id, image: image, cornerRadius: AppRadius.md)
         .task(id: photo.id) { await load() }
     }
 

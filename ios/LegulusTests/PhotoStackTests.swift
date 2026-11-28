@@ -64,6 +64,14 @@ final class PhotoStackTests: XCTestCase {
         XCTAssertFalse(PhotoStack(origin: .all, items: []).isOrigin(.sample(id: "s1", code: "261127/3")))
     }
 
+    func testRemoving_KeepsOrderAndOrigin() {
+        let stack = PhotoStack(origin: .sample(id: "s1"), items: [item("a"), item("b"), item("c")])
+        let rest = stack.removing("b")
+        XCTAssertEqual(rest.items.map(\.id), ["a", "c"])
+        XCTAssertEqual(rest.origin, .sample(id: "s1"))
+        XCTAssertEqual(stack.removing("gone").items.count, 3)
+    }
+
     func testLinks_OrderSampleThenFieldtrip() {
         let photo = item("a", sampleID: "s1", code: "261127/3", fieldtripID: "f1", fieldtripTitle: "Main")
         XCTAssertEqual(photo.links, [

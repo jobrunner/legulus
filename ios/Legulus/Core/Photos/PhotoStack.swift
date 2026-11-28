@@ -62,6 +62,11 @@ struct PhotoStack: Equatable {
         return link
     }
 
+    /// The stack without one photo (deleted in the viewer).
+    func removing(_ photoID: String) -> PhotoStack {
+        PhotoStack(origin: origin, items: items.filter { $0.id != photoID })
+    }
+
     /// The link leads to where the stack comes from (the sample whose
     /// photos these are): following it only means going back.
     func isOrigin(_ link: PhotoContextLink) -> Bool {
