@@ -2,7 +2,7 @@ name: Legulus
 options:
   bundleIdPrefix: app.legulus
   deploymentTarget:
-    iOS: "17.0"
+    iOS: "18.0"
   developmentLanguage: de
 configs:
   Debug: debug
@@ -17,7 +17,7 @@ settings:
     MARKETING_VERSION: "0.5.1" # x-release-please-version
     CURRENT_PROJECT_VERSION: "1"
     GENERATE_INFOPLIST_FILE: NO
-    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
     # Phase 14: ties the system tint (NavigationLink chevrons, default
     # Button tints, sheet handles) to the brand green defined in
     # Assets.xcassets/AccentColor.colorset.
