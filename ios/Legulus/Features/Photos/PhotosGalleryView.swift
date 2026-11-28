@@ -3,7 +3,8 @@ import UIKit
 
 /// Cross-sample photo gallery. Three columns at default Dynamic Type;
 /// `LazyVGrid` adapts down to two at larger sizes. Tapping a tile
-/// pushes the parent sample's detail view.
+/// opens the photo viewer with all photos of the gallery; the viewer
+/// links to each photo's sample.
 struct PhotosGalleryView: View {
     var body: some View {
         NavigationStack {
@@ -14,37 +15,50 @@ struct PhotosGalleryView: View {
 
 struct PhotosGalleryScreen: View {
     @EnvironmentObject var container: AppContainer
-    @State private var photos: [LocalPhoto] = []
+    @State private var stack = PhotoStack(origin: .all, items: [])
+    @State private var viewerRequest: PhotoViewerRequest?
+    @Namespace private var zoomNamespace
 
     @ScaledMetric(relativeTo: .body) private var tile: CGFloat = 110
 
     private var columns: [GridItem] {
-        [GridItem(.adaptive(minimum: tile, maximum: tile * 1.4), spacing: 4)]
+        [GridItem(.adaptive(minimum: tile, maximum: tile * 1.4), spacing: AppSpacing.xs)]
     }
 
     var body: some View {
-        Group {
-            if photos.isEmpty {
-                ContentUnavailableView {
-                    Label("Noch keine Fotos", systemImage: "photo.on.rectangle")
-                } description: {
-                    Text("Fotos zu Proben tauchen automatisch hier auf, sobald du beim Anlegen einer Probe ein Bild aufnimmst.")
-                }
-            } else {
-                ScrollView {
-                    LazyVGrid(columns: columns, spacing: 4) {
-                        ForEach(photos) { photo in
-                            NavigationLink {
-                                SampleEditorView(sampleID: photo.sampleId)
-                            } label: {
-                                GalleryTile(photo: photo, tile: tile)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(accessibilityLabel(for: photo))
-                        }
+        ScrollViewReader { proxy in
+            Group {
+                if stack.items.isEmpty {
+                    ContentUnavailableView {
+                        Label("Noch keine Fotos", systemImage: "photo.on.rectangle")
+                    } description: {
+                        Text(
+                            "Fotos zu Proben tauchen automatisch hier auf, sobald du beim Anlegen einer Probe ein Bild aufnimmst."
+                        )
                     }
-                    .padding(4)
+                } else {
+                    ScrollView {
+                        LazyVGrid(columns: columns, spacing: AppSpacing.xs) {
+                            ForEach(stack.items) { item in
+                                Button {
+                                    viewerRequest = PhotoViewerRequest(stack: stack, startPhotoID: item.id)
+                                } label: {
+                                    GalleryTile(photo: item.photo, tile: tile)
+                                        .matchedTransitionSource(id: item.id, in: zoomNamespace)
+                                }
+                                .buttonStyle(.plain)
+                                .id(item.id)
+                                .accessibilityLabel(accessibilityLabel(for: item))
+                            }
+                        }
+                        .padding(AppSpacing.xs)
+                    }
                 }
+            }
+            .photoViewerDestination($viewerRequest, namespace: zoomNamespace) { id in
+                // Keep the photo on screen in the viewer visible in the
+                // grid, so closing zooms back into its tile.
+                proxy.scrollTo(id, anchor: .center)
             }
         }
         .navigationTitle("Fotos")
@@ -52,25 +66,30 @@ struct PhotosGalleryScreen: View {
     }
 
     private func reload() {
-        photos = (try? container.photos.fetchAll()) ?? []
+        stack = PhotoStackBuilder(
+            photos: container.photos,
+            samples: container.store,
+            fieldtrips: container.fieldtrips
+        ).all()
     }
 
-    private func accessibilityLabel(for photo: LocalPhoto) -> String {
-        // Sample-code lookup is best-effort; if the parent sample
-        // hasn't been loaded yet we just say "Foto".
-        if let sample = try? container.store.fetchById(photo.sampleId) {
-            return "Foto zu Probe \(sample.sampleID)"
+    private func accessibilityLabel(for item: PhotoStackItem) -> Text {
+        // The sample code is best-effort; without the parent sample we
+        // just say "Foto".
+        if let code = item.sampleCode {
+            return Text("Foto zu Probe \(code)")
         }
-        return "Foto"
+        return Text("Foto")
     }
 }
 
-/// One thumbnail in the gallery grid. Lazy-loads its JPEG to keep the
-/// scroll smooth when there are dozens of tiles.
+/// One thumbnail in the gallery grid. Lazy-loads a downsampled preview
+/// to keep the scroll smooth when there are dozens of tiles.
 private struct GalleryTile: View {
     let photo: LocalPhoto
     let tile: CGFloat
 
+    @Environment(\.displayScale) private var displayScale
     @State private var image: UIImage?
 
     var body: some View {
@@ -78,38 +97,39 @@ private struct GalleryTile: View {
             if let image {
                 Image(uiImage: image)
                     .resizable()
-                    .aspectRatio(contentMode: .fill)
+                    .scaledToFill()
             } else {
-                Rectangle().fill(Color(.secondarySystemBackground))
+                Rectangle().fill(AppColor.surfaceSecondary)
             }
             if photo.syncStatus != .synced {
                 VStack {
                     Spacer()
-                    HStack(spacing: 2) {
+                    HStack(spacing: AppSpacing.xxs) {
                         Spacer()
                         Image(systemName: photo.syncStatus == .failed
                             ? "exclamationmark.triangle.fill"
                             : "arrow.triangle.2.circlepath")
-                            .font(.caption2)
-                            .padding(4)
+                            .font(AppFont.caption2)
+                            .padding(AppSpacing.xs)
                             .background(.thinMaterial, in: Circle())
-                            .padding(4)
+                            .padding(AppSpacing.xs)
                     }
                 }
             }
         }
         .frame(width: tile, height: tile)
-        .clipShape(RoundedRectangle(cornerRadius: 6))
-        .task { load() }
+        .clipShape(RoundedRectangle(cornerRadius: AppRadius.md))
+        .contentShape(Rectangle())
+        .task(id: photo.id) { await load() }
     }
 
-    private func load() {
+    private func load() async {
         guard image == nil else { return }
-        if let data = try? PhotoStorage.readData(relativePath: photo.localPath),
-           let img = UIImage(data: data)
-        {
-            image = img
-        }
+        let path = photo.localPath
+        let pixels = tile * displayScale
+        image = await Task.detached(priority: .userInitiated) {
+            PhotoStorage.thumbnail(relativePath: path, maxPixel: pixels)
+        }.value
     }
 }
 

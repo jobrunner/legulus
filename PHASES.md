@@ -23,6 +23,8 @@ Status-Legende: `pending` · `in progress` · `done` · `blocked`
 
 **Phase K (Foto-View: Vollbild, Fokus fest/Makro, Blitz mit LED, Galerie, Zoomrad, gestartet 2026-11-24): in progress.** Design freigegeben, Plan in Arbeit, siehe Abschnitt „Phase K“.
 
+**Phase F (Foto-Viewer wie Apple Fotos, gestartet 2026-11-28): implementiert – wartet auf Test durch Jo (Branch `feat/photo-viewer`, nicht gepusht).** Siehe Abschnitt „Phase F“.
+
 ---
 
 ## Phase 0 – Bootstrap
@@ -1305,3 +1307,16 @@ Die Serienkamera aus Phase S wird zur allgemeinen Foto-View. Jetzt nur für das 
 - [ ] PR 3 – Objektivknöpfe und Zoomrad
 
 Gerätetest durch Jo auf iPhone 14 Pro. Beim ersten Gerätetest prüfen, ob die virtuelle Kamera eine feste Linsenposition erlaubt (sonst Objektivwechsel mit kurzem Schwarzbild, wie im Design).
+
+## Phase F – Foto-Viewer
+
+**Status: implementiert, wartet auf Test durch Jo** (gestartet 2026-11-28; Branch `feat/photo-viewer`, nicht gepusht)
+
+Ein Tap auf ein Foto öffnet es groß auf schwarzem Grund, wie in Apple Fotos: seitlich blättern durch einen Stack (ohne Umlauf), Pinch- und Doppeltap-Zoom, Tap blendet die Leisten aus, nach unten wischen schließt mit Zoom zurück in die Kachel, nach oben wischen zeigt die Metadaten. Einstiege: Fotoliste (Stack = alle Fotos, Chip „Probe …“ auf dem Foto) und Foto-Streifen der Probe (Stack = Fotos der Probe). Deployment-Target dafür auf iOS 18.
+
+- [x] Foto-Stack und Foto-Details aus EXIF (Unit-Tests)
+- [x] Viewer mit Zoom-Übergang, Paging, Zoom, Info-Bereich
+- [x] Einstiege Fotoliste und Sample-Editor (UI-Test `PhotoViewerTests`)
+- [ ] Jo entscheidet nach dem Ausprobieren: Zuordnungs-Link als Chip auf dem Foto oder als Zeilen im Info-Bereich (beides ist eingebaut)
+- [ ] Speicherung und Format der Foto-Metadaten (eigene Anforderung)
+- [ ] Weitere Stacks: Exkursion, Specimen, Fundort, Pflanzenplot

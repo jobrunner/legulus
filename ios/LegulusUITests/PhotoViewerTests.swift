@@ -1,0 +1,148 @@
+import CoreLocation
+import XCTest
+
+/// Foto-Viewer aus dem Foto-Streifen einer Probe und aus der Fotoliste:
+/// blättern (ohne Umlauf), zoomen, Details aufziehen, Leisten ausblenden,
+/// schließen, über den Chip zur Probe. Die Fotos kommen über „Probe
+/// nachtragen → Aus Foto“ aus der Mediathek des Simulators; die
+/// Test-Instanz wird vor jedem Lauf neu aufgesetzt.
+final class PhotoViewerTests: XCTestCase {
+    /// Der Chip auf dem Foto: „Probe“ mit dem Code („120808/1“).
+    private static let sampleChip = NSPredicate(format: "label BEGINSWITH 'Probe' AND label CONTAINS '/'")
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    func testViewerPagesShowsDetailsAndCloses() {
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 49.681, longitude: 10.0406))
+        let app = TestBackend.launchApp(signedIn: true, resetLocationPermission: true)
+        let start = app.buttons["Neue Probe anlegen"]
+        XCTAssertTrue(start.waitForExistence(timeout: 15), "Startansicht erscheint nicht")
+
+        // Zwei nachgetragene Proben mit je einem Foto.
+        addRetrospectiveSample(app, photoIndex: 0)
+        app.buttons["Zurück"].tap()
+        addRetrospectiveSample(app, photoIndex: 1)
+
+        checkViewerFromSampleStrip(app)
+        app.buttons["Zurück"].tap()
+        checkViewerFromGallery(app)
+    }
+
+    // MARK: - steps
+
+    /// Aus dem Foto-Streifen: Stack = Fotos dieser Probe, kein Chip;
+    /// Details auf- und zuziehen, nach unten wischen schließt.
+    @MainActor
+    private func checkViewerFromSampleStrip(_ app: XCUIApplication) {
+        let thumb = app.buttons["Foto 1 von 1"]
+        XCTAssertTrue(thumb.waitForExistence(timeout: 10), "Foto-Streifen zeigt das Foto nicht")
+        thumb.tap()
+        let page = app.images["Foto 1 von 1"]
+        XCTAssertTrue(page.waitForExistence(timeout: 5), "Viewer öffnet nicht")
+        XCTAssertFalse(
+            app.buttons.matching(Self.sampleChip).firstMatch.exists,
+            "In der eigenen Probe gehört kein Probe-Chip aufs Foto"
+        )
+        attachScreenshot(app, "viewer-from-sample")
+
+        page.swipeUp()
+        let fileSection = app.staticTexts.matching(NSPredicate(format: "label ==[c] 'Datei'")).firstMatch
+        XCTAssertTrue(fileSection.waitForExistence(timeout: 5), "Details erscheinen nicht")
+        attachScreenshot(app, "viewer-info")
+        page.swipeDown()
+        XCTAssertTrue(fileSection.waitForNonExistence(timeout: 5), "Details schließen nicht")
+        page.swipeDown()
+        XCTAssertTrue(app.textFields["Sample-Code"].waitForExistence(timeout: 5), "Viewer schließt nicht")
+    }
+
+    /// Aus der Fotoliste: Stack über alle Fotos, Chip zur Probe; blättern
+    /// ohne Umlauf, Zoom, Leisten ausblenden, Chip öffnet die Probe,
+    /// nach unten wischen schließt.
+    @MainActor
+    private func checkViewerFromGallery(_ app: XCUIApplication) {
+        let photosRow = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Fotos'")).firstMatch
+        XCTAssertTrue(photosRow.waitForExistence(timeout: 10), "Fotos fehlt auf der Startansicht")
+        photosRow.tap()
+        let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Foto zu Probe'")).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 5), "Fotoliste ist leer")
+        tile.tap()
+
+        let first = app.images["Foto 1 von 2"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5), "Viewer öffnet nicht mit beiden Fotos")
+        let chip = app.buttons.matching(Self.sampleChip).firstMatch
+        XCTAssertTrue(chip.exists, "Probe-Chip fehlt in der Fotoliste")
+        attachScreenshot(app, "viewer-from-gallery")
+
+        // Am Anfang geht es nicht weiter zurück (und der Viewer bleibt offen).
+        first.swipeRight()
+        XCTAssertTrue(app.images["Foto 1 von 2"].waitForExistence(timeout: 2))
+        // Gezoomt verschiebt Wischen das Foto, statt zu blättern. Die
+        // beiden Fotos gehören zu verschiedenen Proben: bleibt der Chip
+        // gleich, ist das erste Foto noch zu sehen.
+        let firstChipLabel = chip.label
+        first.pinch(withScale: 3, velocity: 2)
+        first.swipeLeft()
+        XCTAssertEqual(chip.label, firstChipLabel, "Gezoomt darf nicht geblättert werden")
+        first.doubleTap()
+
+        first.swipeLeft()
+        let second = app.images["Foto 2 von 2"]
+        XCTAssertTrue(second.waitForExistence(timeout: 5), "Links wischen blättert nicht weiter")
+        // Am Ende auch nicht weiter vor.
+        second.swipeLeft()
+        XCTAssertTrue(app.images["Foto 2 von 2"].waitForExistence(timeout: 2))
+
+        // Einfacher Tap blendet die Leisten und den Chip aus.
+        second.tap()
+        XCTAssertTrue(chip.waitForNonExistence(timeout: 3), "Tap blendet den Chip nicht aus")
+        attachScreenshot(app, "viewer-chrome-hidden")
+        second.tap()
+        XCTAssertTrue(chip.waitForExistence(timeout: 3), "Zweiter Tap blendet den Chip nicht wieder ein")
+
+        chip.tap()
+        XCTAssertTrue(app.textFields["Sample-Code"].waitForExistence(timeout: 5), "Chip öffnet die Probe nicht")
+
+        // Zurück im Viewer schließt Wischen nach unten zur Fotoliste.
+        app.buttons["Zurück"].tap()
+        XCTAssertTrue(second.waitForExistence(timeout: 5), "Zurück führt nicht in den Viewer")
+        second.swipeDown()
+        XCTAssertTrue(tile.waitForExistence(timeout: 5), "Viewer schließt nicht zur Fotoliste")
+    }
+
+    // MARK: - helpers
+
+    /// „Probe nachtragen → Aus Foto“ mit einem Foto der Mediathek; endet
+    /// im Sample-Editor der neuen Probe.
+    @MainActor
+    private func addRetrospectiveSample(_ app: XCUIApplication, photoIndex: Int) {
+        let retro = app.buttons["Probe nachtragen"]
+        XCTAssertTrue(retro.waitForExistence(timeout: 10), "„Probe nachtragen“ fehlt")
+        retro.tap()
+        let fromPhoto = app.buttons["Aus Foto"]
+        XCTAssertTrue(fromPhoto.waitForExistence(timeout: 5))
+        fromPhoto.tap()
+        let images = app.images
+            .matching(NSPredicate(format: "label BEGINSWITH 'Photo' OR label BEGINSWITH 'Foto'"))
+        XCTAssertTrue(images.firstMatch.waitForExistence(timeout: 10), "Mediathek zeigt keine Fotos")
+        // Die Zellen des Pickers gelten als nicht „hittable“, ein Tap auf
+        // ihre Mitte wählt trotzdem.
+        images.element(boundBy: photoIndex)
+            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .tap()
+        XCTAssertTrue(
+            app.textFields["Sample-Code"].waitForExistence(timeout: 30),
+            "Nachgetragene Probe öffnet nicht"
+        )
+    }
+
+    @MainActor
+    private func attachScreenshot(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}
