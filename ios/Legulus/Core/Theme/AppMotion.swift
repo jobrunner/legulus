@@ -18,6 +18,11 @@ enum AppMotion {
     /// Spring for natural button presses, FAB tap, drag-snap.
     static let spring: Animation = .interpolatingSpring(stiffness: 220, damping: 18)
 
+    /// A photo flying between its thumbnail and full screen (photo
+    /// viewer): quick, no overshoot, so the photo lands exactly on the
+    /// thumbnail.
+    static let photoZoom: Animation = .spring(duration: 0.35, bounce: 0)
+
     /// Wraps an animation with the user's Reduce-Motion setting in
     /// mind. Pass the env value from
     /// `@Environment(\.accessibilityReduceMotion)` and use the result

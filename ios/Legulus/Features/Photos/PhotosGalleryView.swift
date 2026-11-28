@@ -17,7 +17,6 @@ struct PhotosGalleryScreen: View {
     @EnvironmentObject var container: AppContainer
     @State private var stack = PhotoStack(origin: .all, items: [])
     @State private var viewerRequest: PhotoViewerRequest?
-    @Namespace private var zoomNamespace
 
     @ScaledMetric(relativeTo: .body) private var tile: CGFloat = 110
 
@@ -44,7 +43,6 @@ struct PhotosGalleryScreen: View {
                                     viewerRequest = PhotoViewerRequest(stack: stack, startPhotoID: item.id)
                                 } label: {
                                     GalleryTile(photo: item.photo, tile: tile)
-                                        .matchedTransitionSource(id: item.id, in: zoomNamespace)
                                 }
                                 .buttonStyle(.plain)
                                 .id(item.id)
@@ -55,9 +53,9 @@ struct PhotosGalleryScreen: View {
                     }
                 }
             }
-            .photoViewerDestination($viewerRequest, namespace: zoomNamespace) { id in
+            .photoViewer($viewerRequest) { id in
                 // Keep the photo on screen in the viewer visible in the
-                // grid, so closing zooms back into its tile.
+                // grid, so closing flies back into its tile.
                 proxy.scrollTo(id, anchor: .center)
             }
         }
@@ -120,6 +118,9 @@ private struct GalleryTile: View {
         .frame(width: tile, height: tile)
         .clipShape(RoundedRectangle(cornerRadius: AppRadius.md))
         .contentShape(Rectangle())
+        // Decorative: the button around the tile carries the label.
+        .accessibilityHidden(true)
+        .photoViewerSource(id: photo.id, image: image)
         .task(id: photo.id) { await load() }
     }
 

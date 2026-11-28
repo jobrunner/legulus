@@ -4,13 +4,15 @@ import SwiftUI
 /// where it belongs (sample, fieldtrip), and what the file says about
 /// the camera, the position and itself.
 ///
-/// The rows for sample and fieldtrip navigate there. Together with the
-/// chip on the photo this is one of the two ways to the owner that are
-/// being tried out side by side.
+/// The rows for sample and fieldtrip lead there (`onOpenLink`; the
+/// viewer closes and the entry screen pushes the target). Together with
+/// the chip on the photo this is one of the two ways to the owner that
+/// are being tried out side by side.
 struct PhotoInfoPanel: View {
     let item: PhotoStackItem
     /// Nil while still being read from the file.
     let details: PhotoDetails?
+    var onOpenLink: (PhotoContextLink) -> Void = { _ in }
 
     private var takenAt: Date {
         details?.capturedAt ?? item.photo.createdAt
@@ -37,6 +39,9 @@ struct PhotoInfoPanel: View {
                 }
             }
             .padding(AppSpacing.lg)
+            // Clear of the home indicator: the panel lies in the
+            // viewer's full-screen stage.
+            .padding(.bottom, AppSpacing.xl)
         }
         .scrollBounceBehavior(.basedOnSize)
         .background(AppColor.surfaceGrouped)
@@ -61,7 +66,7 @@ struct PhotoInfoPanel: View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
             ForEach(Array(item.links.enumerated()), id: \.element) { index, link in
                 if index > 0 { Divider() }
-                PhotoContextLinkRow(link: link)
+                PhotoContextLinkRow(link: link) { onOpenLink(link) }
             }
         }
     }
@@ -185,14 +190,15 @@ struct PhotoInfoPanel: View {
     }
 }
 
-/// A row that navigates to a photo's sample or fieldtrip.
+/// A row that leads to a photo's sample or fieldtrip.
 struct PhotoContextLinkRow: View {
     let link: PhotoContextLink
+    let action: () -> Void
+
+    private let minTapTarget: CGFloat = 44
 
     var body: some View {
-        NavigationLink {
-            PhotoContextLinkDestination(link: link)
-        } label: {
+        Button(action: action) {
             HStack(spacing: AppSpacing.md) {
                 Image(systemName: PhotoContextLinkStyle.systemImage(for: link))
                     .foregroundStyle(AppColor.brandPrimaryText)
@@ -211,7 +217,7 @@ struct PhotoContextLinkRow: View {
                     .foregroundStyle(AppColor.textTertiary)
                     .accessibilityHidden(true)
             }
-            .frame(minHeight: AppSpacing.xxl + AppSpacing.md)
+            .frame(minHeight: minTapTarget)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

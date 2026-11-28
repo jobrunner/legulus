@@ -58,10 +58,16 @@ struct PhotoStack: Equatable {
     /// The link shown on the photo itself: its sample, unless the stack
     /// is that sample.
     func overlayLink(for item: PhotoStackItem) -> PhotoContextLink? {
-        guard let link = item.links.first else { return nil }
-        if case let .sample(id, _) = link, origin == .sample(id: id) {
-            return nil
-        }
+        guard let link = item.links.first, !isOrigin(link) else { return nil }
         return link
+    }
+
+    /// The link leads to where the stack comes from (the sample whose
+    /// photos these are): following it only means going back.
+    func isOrigin(_ link: PhotoContextLink) -> Bool {
+        if case let .sample(id, _) = link {
+            return origin == .sample(id: id)
+        }
+        return false
     }
 }

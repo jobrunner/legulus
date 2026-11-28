@@ -56,6 +56,14 @@ final class PhotoStackTests: XCTestCase {
         XCTAssertEqual(stack.overlayLink(for: photo), .sample(id: "s1", code: "261127/3"))
     }
 
+    func testIsOrigin_OnlyTheStacksOwnSample() {
+        let stack = PhotoStack(origin: .sample(id: "s1"), items: [])
+        XCTAssertTrue(stack.isOrigin(.sample(id: "s1", code: "261127/3")))
+        XCTAssertFalse(stack.isOrigin(.sample(id: "s2", code: "261127/4")))
+        XCTAssertFalse(stack.isOrigin(.fieldtrip(id: "s1", title: "Main")))
+        XCTAssertFalse(PhotoStack(origin: .all, items: []).isOrigin(.sample(id: "s1", code: "261127/3")))
+    }
+
     func testLinks_OrderSampleThenFieldtrip() {
         let photo = item("a", sampleID: "s1", code: "261127/3", fieldtripID: "f1", fieldtripTitle: "Main")
         XCTAssertEqual(photo.links, [

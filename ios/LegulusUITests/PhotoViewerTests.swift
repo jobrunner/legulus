@@ -102,14 +102,26 @@ final class PhotoViewerTests: XCTestCase {
         second.tap()
         XCTAssertTrue(chip.waitForExistence(timeout: 3), "Zweiter Tap blendet den Chip nicht wieder ein")
 
+        // Der Chip schließt den Viewer und öffnet die Probe; zurück geht
+        // es in die Fotoliste.
         chip.tap()
         XCTAssertTrue(app.textFields["Sample-Code"].waitForExistence(timeout: 5), "Chip öffnet die Probe nicht")
-
-        // Zurück im Viewer schließt Wischen nach unten zur Fotoliste.
         app.buttons["Zurück"].tap()
-        XCTAssertTrue(second.waitForExistence(timeout: 5), "Zurück führt nicht in den Viewer")
+        XCTAssertTrue(tile.waitForExistence(timeout: 5), "Zurück führt nicht in die Fotoliste")
+
+        // Nach dem Blättern schließt Wischen nach unten zur Fotoliste.
+        tile.tap()
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        first.swipeLeft()
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
         second.swipeDown()
-        XCTAssertTrue(tile.waitForExistence(timeout: 5), "Viewer schließt nicht zur Fotoliste")
+        XCTAssertTrue(second.waitForNonExistence(timeout: 5), "Viewer schließt nicht")
+        // Danach ist die Liste wieder bedienbar: der Viewer geht erneut
+        // auf, „Zurück“ schließt ihn.
+        tile.tap()
+        XCTAssertTrue(first.waitForExistence(timeout: 5), "Fotoliste reagiert nach dem Schließen nicht")
+        app.buttons["Zurück"].tap()
+        XCTAssertTrue(first.waitForNonExistence(timeout: 5), "„Zurück“ schließt den Viewer nicht")
     }
 
     // MARK: - helpers

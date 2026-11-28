@@ -71,12 +71,11 @@ private struct SampleEditorContent: View {
     @State private var showingPicker = false
     /// Photo the delete confirmation is open for.
     @State private var photoToDelete: String?
-    /// The photo viewer pushed from the strip.
+    /// The photo viewer opened from the strip.
     @State private var photoViewerRequest: PhotoViewerRequest?
     /// Photo on screen in the viewer; the strip scrolls it into view so
-    /// closing zooms back into its thumbnail.
+    /// closing flies back into its thumbnail.
     @State private var photoViewerFocus: String?
-    @Namespace private var photoZoomNamespace
     @FocusState private var notesFocused: Bool
     @FocusState private var codeFocused: Bool
 
@@ -270,7 +269,7 @@ private struct SampleEditorContent: View {
             }
             .ignoresSafeArea()
         }
-        .photoViewerDestination($photoViewerRequest, namespace: photoZoomNamespace) { id in
+        .photoViewer($photoViewerRequest) { id in
             photoViewerFocus = id
         }
         .confirmationDialog("Foto löschen?", isPresented: deletePromptBinding, titleVisibility: .visible) {
@@ -568,11 +567,11 @@ private struct SampleEditorContent: View {
                             openPhotoViewer(at: photo)
                         } label: {
                             SavedPhotoThumbnail(
+                                photoID: photo.id,
                                 relativePath: photo.localPath,
                                 size: thumbSize,
                                 label: "Foto \(index + 1) von \(viewModel.savedPhotos.count)"
                             )
-                            .matchedTransitionSource(id: photo.id, in: photoZoomNamespace)
                         }
                         .buttonStyle(.plain)
                         .accessibilityElement(children: .combine)
@@ -1019,6 +1018,7 @@ private struct SampleEditorContent: View {
 /// decoding (`PhotoStorage.thumbnail`), so a strip of full-resolution
 /// photos stays light.
 private struct SavedPhotoThumbnail: View {
+    let photoID: String
     let relativePath: String
     let size: CGFloat
     let label: String
@@ -1042,6 +1042,7 @@ private struct SavedPhotoThumbnail: View {
         .accessibilityElement()
         .accessibilityLabel(label)
         .accessibilityAddTraits(.isImage)
+        .photoViewerSource(id: photoID, image: image)
         .task(id: relativePath) { await load() }
     }
 

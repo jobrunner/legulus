@@ -6,32 +6,44 @@ import UIKit
 /// pinch or double-tap to zoom, tap to hide the bars, swipe down to
 /// close, swipe up to reveal the info panel below the photo.
 ///
-/// Swipe down: the photo follows the finger and shrinks, the backdrop
-/// fades; on release the viewer pops and the zoom transition shrinks it
-/// back into its thumbnail. `ZoomDismissGate` keeps the transition's own
-/// drag-to-close gesture from reacting to sideways swipes (a swipe right
-/// on the first photo bounces), to pans while zoomed and to swipes with
-/// the info panel open.
-///
-/// Pushed onto the NavigationStack, normally with the zoom transition
-/// from the tapped thumbnail (`photoViewerDestination`).
+/// Lies over the entry screen (`photoViewer(_:onCurrentChange:)`) and
+/// animates itself: on open the thumbnail's picture flies from its frame
+/// to full screen, on close the photo on screen flies back into its
+/// thumbnail. Swiping down moves and shrinks the photo with the finger
+/// while the backdrop fades and the list shows through.
 struct PhotoViewerScreen: View {
     let stack: PhotoStack
-    /// The photo now on screen, so the caller can zoom back to its
-    /// thumbnail and scroll it into view.
-    var onCurrentChange: (String) -> Void = { _ in }
+    let presenter: PhotoViewerPresenter
+    /// Appearance of the screen underneath: the info panel follows it,
+    /// the rest of the viewer is dark.
+    let panelColorScheme: ColorScheme
+    var onCurrentChange: (String) -> Void
+    /// Ends the presentation; with a link the caller opens it afterwards.
+    var onClose: (PhotoContextLink?) -> Void
 
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
 
     @State private var currentID: String?
+    /// The pager and the bars are up; false during the flights.
+    @State private var isOpen = false
     @State private var chromeHidden = false
     @State private var infoShown = false
     @State private var zoomed = false
-    /// Finger travel of the running vertical swipe, negative = up.
-    @State private var dragOffset: CGFloat = 0
+    /// Finger travel of the running vertical swipe, negative height = up.
+    @State private var drag: CGSize = .zero
+    @State private var backdropOpacity: Double = 0
+    @State private var flight: Flight?
     @State private var details: [String: PhotoDetails] = [:]
+    /// Large pictures the pages have decoded, for the flight back.
+    @State private var pageImages: [String: UIImage] = [:]
+
+    /// A picture moving between thumbnail and full screen.
+    private struct Flight {
+        let image: UIImage
+        var rect: CGRect
+        var opacity: Double = 1
+    }
 
     /// Swipe distances and speeds that complete a gesture on release.
     private enum Threshold {
@@ -41,17 +53,26 @@ struct PhotoViewerScreen: View {
         static let velocity: CGFloat = 600
     }
 
-    init(stack: PhotoStack, startPhotoID: String, onCurrentChange: @escaping (String) -> Void = { _ in }) {
+    init(
+        stack: PhotoStack,
+        startPhotoID: String,
+        presenter: PhotoViewerPresenter,
+        panelColorScheme: ColorScheme,
+        onCurrentChange: @escaping (String) -> Void,
+        onClose: @escaping (PhotoContextLink?) -> Void
+    ) {
         self.stack = stack
+        self.presenter = presenter
+        self.panelColorScheme = panelColorScheme
         self.onCurrentChange = onCurrentChange
+        self.onClose = onClose
         let start = stack.items.isEmpty ? nil : stack.items[stack.index(of: startPhotoID)].id
         _currentID = State(initialValue: start)
     }
 
-    /// The chip on the photo: hidden with the bars, with the info panel
-    /// and during a swipe.
-    private var showsOverlay: Bool {
-        !chromeHidden && !infoShown && dragOffset == 0
+    /// A swipe down is under way: the bars make room, as in Apple Photos.
+    private var swipingAway: Bool {
+        !infoShown && drag.height > 0
     }
 
     private var currentItem: PhotoStackItem? {
@@ -59,63 +80,101 @@ struct PhotoViewerScreen: View {
     }
 
     var body: some View {
-        GeometryReader { geo in
-            let layout = Layout(size: geo.size)
-            ZStack(alignment: .top) {
-                AppColor.photoViewerBackdrop
-                    .opacity(1 - dismissProgress(layout))
-                    .ignoresSafeArea()
+        ZStack {
+            GeometryReader { geo in
+                stage(PhotoViewerLayout(frame: geo.frame(in: .global)))
+            }
+            .ignoresSafeArea()
 
-                pager(pageSize: geo.size)
-                    .offset(y: photoOffset(layout))
-                    .scaleEffect(1 - dismissProgress(layout) * 0.3)
-                    .frame(width: geo.size.width, height: geo.size.height)
-
-                if let item = currentItem, infoShown || dragOffset < 0 {
-                    PhotoInfoPanel(item: item, details: details[item.id])
-                        .frame(height: layout.panelHeight)
-                        .clipShape(UnevenRoundedRectangle(
-                            topLeadingRadius: AppRadius.xl,
-                            topTrailingRadius: AppRadius.xl
-                        ))
-                        .offset(y: panelOffset(layout))
-                        .transition(.move(edge: .bottom))
-                        .accessibilityAddTraits(.isModal)
-                }
-
-                if let item = currentItem, let link = stack.overlayLink(for: item), showsOverlay {
-                    PhotoContextChip(link: link)
-                        .frame(maxHeight: .infinity, alignment: .bottom)
-                        .padding(.bottom, AppSpacing.lg)
-                        .transition(.opacity)
-                }
+            if isOpen, !chromeHidden, !swipingAway, let item = currentItem {
+                PhotoViewerChrome(
+                    item: item,
+                    takenAt: details[item.id]?.capturedAt ?? item.photo.createdAt,
+                    showsTitle: !infoShown,
+                    link: infoShown || drag != .zero ? nil : stack.overlayLink(for: item),
+                    onClose: { close(opening: $0) }
+                )
+                .transition(.opacity)
             }
         }
-        .background(ZoomDismissGate { velocity in
-            zoomed || infoShown || abs(velocity.x) > abs(velocity.y)
-        })
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) { title }
-        }
-        .toolbar(chromeHidden || infoShown ? .hidden : .visible, for: .navigationBar)
-        .toolbarBackground(.hidden, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
-        .statusBarHidden(chromeHidden)
+        .statusBarHidden(chromeHidden || !isOpen)
+        .preferredColorScheme(.dark)
         .animation(animation(AppMotion.fast), value: chromeHidden)
         .task(id: currentID) { await loadDetails() }
         .onChange(of: currentID) { _, id in
             if let id { onCurrentChange(id) }
         }
+        .accessibilityAction(.escape) { close() }
+    }
+
+    // MARK: - stage
+
+    /// Backdrop, pager, flight and info panel, in full-screen coordinates.
+    private func stage(_ layout: PhotoViewerLayout) -> some View {
+        ZStack(alignment: .top) {
+            AppColor.photoViewerBackdrop
+                .opacity(backdropOpacity * (1 - dismissProgress(layout)))
+
+            pager(layout)
+                .scaleEffect(dragScale(layout))
+                .offset(x: dragX, y: photoOffset(layout))
+                .opacity(isOpen ? 1 : 0)
+                .allowsHitTesting(isOpen)
+
+            if let flight {
+                Image(uiImage: flight.image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: flight.rect.width, height: flight.rect.height)
+                    .clipped()
+                    .position(x: flight.rect.midX, y: flight.rect.midY)
+                    .opacity(flight.opacity)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+
+            if isOpen, let item = currentItem, infoShown || drag.height < 0 {
+                PhotoInfoPanel(item: item, details: details[item.id]) { link in
+                    close(opening: link, layout: layout)
+                }
+                .environment(\.colorScheme, panelColorScheme)
+                .frame(height: layout.panelHeight)
+                .clipShape(UnevenRoundedRectangle(
+                    topLeadingRadius: AppRadius.xl,
+                    topTrailingRadius: AppRadius.xl
+                ))
+                .offset(y: panelOffset(layout))
+                .accessibilityAddTraits(.isModal)
+            }
+        }
+        .onAppear { open(layout) }
+        .onChange(of: closeRequest) { _, request in
+            if request != nil { close(opening: request?.link, layout: layout) }
+        }
+    }
+
+    // MARK: - chrome
+
+    /// A close from outside the stage (back button, chip, escape): the
+    /// stage knows the geometry and runs the flight.
+    @State private var closeRequest: CloseRequest?
+
+    private struct CloseRequest: Equatable {
+        let id = UUID()
+        let link: PhotoContextLink?
+    }
+
+    private func close(opening link: PhotoContextLink? = nil) {
+        closeRequest = CloseRequest(link: link)
     }
 
     // MARK: - pager
 
-    private func pager(pageSize: CGSize) -> some View {
+    private func pager(_ layout: PhotoViewerLayout) -> some View {
         ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
                 ForEach(Array(stack.items.enumerated()), id: \.element.id) { index, item in
-                    page(item, index: index, pageSize: pageSize)
+                    page(item, index: index, layout: layout)
                         .containerRelativeFrame([.horizontal, .vertical])
                         .id(item.id)
                 }
@@ -126,17 +185,20 @@ struct PhotoViewerScreen: View {
         .scrollPosition(id: $currentID)
         .scrollIndicators(.hidden)
         .scrollDisabled(zoomed || infoShown)
-        .ignoresSafeArea()
     }
 
-    private func page(_ item: PhotoStackItem, index: Int, pageSize: CGSize) -> some View {
+    private func page(_ item: PhotoStackItem, index: Int, layout: PhotoViewerLayout) -> some View {
         PhotoViewerPage(
             item: item,
-            maxPixel: maxPixel(for: pageSize),
+            placeholder: presenter.images[item.id],
+            maxPixel: min(max(layout.size.width, layout.size.height) * displayScale * 2, 3072),
+            onLoaded: { pageImages[item.id] = $0 },
             onZoomChange: { zoomed = $0 },
             onSingleTap: handleTap,
-            onVerticalPan: { dragOffset = $0 },
-            onVerticalPanEnded: handlePanEnded
+            onVerticalPan: { drag = $0 },
+            onVerticalPanEnded: { translation, velocity in
+                handlePanEnded(translation, velocity, layout: layout)
+            }
         )
         .accessibilityElement()
         .accessibilityLabel(Text("Foto \(index + 1) von \(stack.items.count)"))
@@ -153,29 +215,85 @@ struct PhotoViewerScreen: View {
         }
     }
 
-    /// Long edge of the decoded photo: twice the screen, enough for the
-    /// double-tap zoom without holding full-resolution bitmaps.
-    private func maxPixel(for size: CGSize) -> CGFloat {
-        min(max(size.width, size.height) * displayScale * 2, 3072)
-    }
+    // MARK: - opening and closing
 
-    @ViewBuilder
-    private var title: some View {
-        if let item = currentItem, !infoShown {
-            let date = details[item.id]?.capturedAt ?? item.photo.createdAt
-            VStack(spacing: 0) {
-                Text(date.formatted(.dateTime.day().month(.wide).year()))
-                    .font(AppFont.bodyEmphasized)
-                Text(date.formatted(.dateTime.hour().minute()))
-                    .font(AppFont.caption)
-            }
-            .foregroundStyle(AppColor.photoViewerText)
-            .accessibilityElement(children: .combine)
+    /// The thumbnail's picture flies from its frame to full screen. Without
+    /// a known thumbnail (or with Reduce Motion) the viewer just appears.
+    private func open(_ layout: PhotoViewerLayout) {
+        guard let item = currentItem,
+              let image = presenter.images[item.id],
+              let source = presenter.frames[item.id].map(layout.local),
+              layout.bounds.intersects(source),
+              let anim = animation(AppMotion.photoZoom)
+        else {
+            backdropOpacity = 1
+            isOpen = true
+            return
+        }
+        flight = Flight(image: image, rect: source)
+        withAnimation(anim) {
+            flight?.rect = PhotoViewerGeometry.fitted(image.size, in: layout.bounds)
+            backdropOpacity = 1
+        } completion: {
+            isOpen = true
+            flight = nil
         }
     }
 
-    // MARK: - gestures
+    /// The photo on screen flies back into its thumbnail, from where it
+    /// is right now (moved, shrunk, shifted up by the info panel). If its
+    /// thumbnail is out of sight it shrinks and fades in place.
+    private func close(opening link: PhotoContextLink?, layout: PhotoViewerLayout) {
+        guard isOpen, let item = currentItem,
+              let image = pageImages[item.id] ?? presenter.images[item.id],
+              let anim = animation(AppMotion.photoZoom)
+        else {
+            onClose(link)
+            return
+        }
+        let start = PhotoViewerGeometry.displayed(
+            PhotoViewerGeometry.fitted(image.size, in: layout.bounds),
+            scale: dragScale(layout),
+            around: CGPoint(x: layout.bounds.midX, y: layout.bounds.midY),
+            offset: CGSize(width: dragX, height: photoOffset(layout))
+        )
+        // Freeze what is on screen, then animate from there.
+        backdropOpacity *= 1 - dismissProgress(layout)
+        drag = .zero
+        infoShown = false
+        isOpen = false
+        flight = Flight(image: image, rect: start)
+        let target = presenter.frames[item.id]
+            .map(layout.local)
+            .flatMap { layout.bounds.intersects($0) ? $0 : nil }
+        withAnimation(anim) {
+            if let target {
+                flight?.rect = target
+            } else {
+                flight?.rect = start.insetBy(dx: start.width * 0.2, dy: start.height * 0.2)
+                flight?.opacity = 0
+            }
+            backdropOpacity = 0
+        } completion: {
+            onClose(link)
+        }
+    }
 
+    // MARK: - loading
+
+    private func loadDetails() async {
+        guard let item = currentItem, details[item.id] == nil else { return }
+        let path = item.photo.localPath
+        let read = await Task.detached(priority: .userInitiated) {
+            PhotoDetails.read(relativePath: path)
+        }.value
+        details[item.id] = read
+    }
+}
+
+// MARK: - gestures
+
+extension PhotoViewerScreen {
     private func handleTap() {
         if infoShown {
             withAnimation(animation(AppMotion.base)) { infoShown = false }
@@ -184,26 +302,26 @@ struct PhotoViewerScreen: View {
         }
     }
 
-    private func handlePanEnded(_ translation: CGFloat, _ velocity: CGFloat) {
+    private func handlePanEnded(_ translation: CGSize, _ velocity: CGPoint, layout: PhotoViewerLayout) {
         let anim = animation(AppMotion.spring)
         if infoShown {
             withAnimation(anim) {
-                if translation > Threshold.closeInfo || velocity > Threshold.velocity {
+                if translation.height > Threshold.closeInfo || velocity.y > Threshold.velocity {
                     infoShown = false
                 }
-                dragOffset = 0
+                drag = .zero
             }
             return
         }
-        if translation > Threshold.dismiss || velocity > Threshold.velocity {
-            dismiss()
+        if translation.height > Threshold.dismiss || velocity.y > Threshold.velocity {
+            close(opening: nil, layout: layout)
             return
         }
         withAnimation(anim) {
-            if translation < -Threshold.openInfo || velocity < -Threshold.velocity {
+            if translation.height < -Threshold.openInfo || velocity.y < -Threshold.velocity {
                 infoShown = true
             }
-            dragOffset = 0
+            drag = .zero
         }
     }
 
@@ -219,142 +337,41 @@ struct PhotoViewerScreen: View {
     private func animation(_ base: Animation) -> Animation? {
         AppMotion.respecting(base, reduceMotion: reduceMotion)
     }
+}
 
-    // MARK: - geometry
+// MARK: - geometry
 
-    /// Sizes that depend on the screen.
-    private struct Layout {
-        let size: CGSize
-        /// Height of the info panel when open.
-        var panelHeight: CGFloat {
-            size.height * 0.55
-        }
+extension PhotoViewerScreen {
+    private func dismissProgress(_ layout: PhotoViewerLayout) -> CGFloat {
+        guard !infoShown else { return 0 }
+        return PhotoViewerGeometry.dismissProgress(dragHeight: drag.height, screenHeight: layout.size.height)
+    }
 
-        /// How far the photo moves up when the panel opens.
-        var photoShift: CGFloat {
-            size.height * 0.3
-        }
+    /// A photo swiped down shrinks to 70 % on its way out.
+    private func dragScale(_ layout: PhotoViewerLayout) -> CGFloat {
+        1 - dismissProgress(layout) * 0.3
+    }
+
+    /// Sideways travel follows the finger only while swiping down.
+    private var dragX: CGFloat {
+        !infoShown && drag.height > 0 ? drag.width : 0
     }
 
     /// The photo's vertical position: shifted up while the panel is open,
     /// following the finger during a swipe. Travel past the open panel is
     /// damped.
-    private func photoOffset(_ layout: Layout) -> CGFloat {
+    private func photoOffset(_ layout: PhotoViewerLayout) -> CGFloat {
         if infoShown {
-            let travel = dragOffset < 0 ? dragOffset * 0.2 : min(dragOffset, layout.photoShift)
+            let travel = drag.height < 0 ? drag.height * 0.2 : min(drag.height, layout.photoShift)
             return -layout.photoShift + travel
         }
-        return max(dragOffset, -layout.photoShift)
-    }
-
-    /// Progress of a swipe down towards closing, 0 … 1.
-    private func dismissProgress(_ layout: Layout) -> CGFloat {
-        guard !infoShown, dragOffset > 0 else { return 0 }
-        return min(dragOffset / (layout.size.height * 0.5), 1)
+        return max(drag.height, -layout.photoShift)
     }
 
     /// The panel follows the photo: hidden below the screen when the
     /// photo is in place, fully up when the photo is shifted.
-    private func panelOffset(_ layout: Layout) -> CGFloat {
+    private func panelOffset(_ layout: PhotoViewerLayout) -> CGFloat {
         let progress = min(max(-photoOffset(layout) / layout.photoShift, 0), 1)
         return layout.size.height - layout.panelHeight * progress
-    }
-
-    // MARK: - loading
-
-    private func loadDetails() async {
-        guard let item = currentItem, details[item.id] == nil else { return }
-        let path = item.photo.localPath
-        let read = await Task.detached(priority: .userInitiated) {
-            PhotoDetails.read(relativePath: path)
-        }.value
-        details[item.id] = read
-    }
-}
-
-/// One photo, decoded off the main thread, inside the zoomable view.
-private struct PhotoViewerPage: View {
-    let item: PhotoStackItem
-    let maxPixel: CGFloat
-    var onZoomChange: (Bool) -> Void
-    var onSingleTap: () -> Void
-    var onVerticalPan: (CGFloat) -> Void
-    var onVerticalPanEnded: (CGFloat, CGFloat) -> Void
-
-    @State private var image: UIImage?
-    @State private var failed = false
-
-    var body: some View {
-        ZStack {
-            ZoomablePhotoView(
-                image: image,
-                onZoomChange: onZoomChange,
-                onSingleTap: onSingleTap,
-                onVerticalPan: onVerticalPan,
-                onVerticalPanEnded: onVerticalPanEnded
-            )
-            if image == nil {
-                if failed {
-                    VStack(spacing: AppSpacing.sm) {
-                        Image(systemName: "photo")
-                            .font(AppFont.valueLarge)
-                            .accessibilityHidden(true)
-                        Text("Foto nicht verfügbar")
-                            .font(AppFont.subhead)
-                    }
-                    .foregroundStyle(AppColor.photoViewerTextSecondary)
-                    .allowsHitTesting(false)
-                } else {
-                    ProgressView()
-                        .tint(AppColor.photoViewerText)
-                        .allowsHitTesting(false)
-                }
-            }
-        }
-        .task(id: item.id) { await load() }
-    }
-
-    private func load() async {
-        guard image == nil else { return }
-        let path = item.photo.localPath
-        let pixels = maxPixel
-        let loaded = await Task.detached(priority: .userInitiated) {
-            PhotoStorage.thumbnail(relativePath: path, maxPixel: pixels)
-        }.value
-        if let loaded {
-            image = loaded
-        } else {
-            failed = true
-            Log.ui.warning("photo viewer: image not readable for \(item.id, privacy: .public)")
-        }
-    }
-}
-
-/// The link on the photo itself: „Probe 261127/3“. One of the two ways
-/// to the owner being tried out (the other: the rows in the info panel).
-private struct PhotoContextChip: View {
-    let link: PhotoContextLink
-
-    var body: some View {
-        NavigationLink {
-            PhotoContextLinkDestination(link: link)
-        } label: {
-            HStack(spacing: AppSpacing.xs) {
-                Image(systemName: PhotoContextLinkStyle.systemImage(for: link))
-                    .accessibilityHidden(true)
-                Text(PhotoContextLinkStyle.kind(for: link))
-                    .font(AppFont.captionEmphasized)
-                Text(PhotoContextLinkStyle.name(for: link))
-                    .font(AppFont.caption.monospacedDigit())
-            }
-            .foregroundStyle(AppColor.photoViewerText)
-            .padding(.horizontal, AppSpacing.md)
-            .frame(minHeight: AppSpacing.xxl + AppSpacing.md)
-            .background(.ultraThinMaterial, in: Capsule())
-            .environment(\.colorScheme, .dark)
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(Text("Öffnet die Zuordnung des Fotos"))
     }
 }

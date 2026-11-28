@@ -351,7 +351,13 @@
         }
 
         private var motions: [(String, Animation)] {
-            [("fast", AppMotion.fast), ("base", AppMotion.base), ("slow", AppMotion.slow), ("spring", AppMotion.spring)]
+            [
+                ("fast", AppMotion.fast),
+                ("base", AppMotion.base),
+                ("slow", AppMotion.slow),
+                ("spring", AppMotion.spring),
+                ("photoZoom", AppMotion.photoZoom)
+            ]
         }
     }
 

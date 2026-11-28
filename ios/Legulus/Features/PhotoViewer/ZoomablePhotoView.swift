@@ -13,17 +13,18 @@ import UIKit
 /// - double tap zooms in around the tapped point, or back out;
 /// - single tap (waits for the double tap to fail) → `onSingleTap`;
 /// - vertical swipe, only unzoomed and only when it starts mostly
-///   vertical → `onVerticalPan`/`onVerticalPanEnded`. A horizontal
-///   swipe is left to the paging `ScrollView`.
+///   vertical → `onVerticalPan`/`onVerticalPanEnded`, reported with
+///   both axes so a photo being swiped away can follow the finger. A
+///   horizontal swipe is left to the paging `ScrollView`.
 struct ZoomablePhotoView: UIViewRepresentable {
     let image: UIImage?
     /// Called when the zoom crosses the unzoomed state, true = zoomed.
     var onZoomChange: (Bool) -> Void = { _ in }
     var onSingleTap: () -> Void = {}
-    /// Vertical translation in points, negative = up.
-    var onVerticalPan: (CGFloat) -> Void = { _ in }
+    /// Translation in points since the swipe began, negative height = up.
+    var onVerticalPan: (CGSize) -> Void = { _ in }
     /// Translation and velocity (points per second) at the end.
-    var onVerticalPanEnded: (CGFloat, CGFloat) -> Void = { _, _ in }
+    var onVerticalPanEnded: (CGSize, CGPoint) -> Void = { _, _ in }
 
     func makeUIView(context: Context) -> ZoomingImageScrollView {
         let view = ZoomingImageScrollView()
@@ -166,14 +167,15 @@ final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
     }
 
     @objc private func handleVerticalPan(_ recognizer: UIPanGestureRecognizer) {
-        let translation = recognizer.translation(in: self).y
+        let point = recognizer.translation(in: self)
+        let translation = CGSize(width: point.x, height: point.y)
         switch recognizer.state {
         case .changed:
             callbacks?.onVerticalPan(translation)
         case .ended:
-            callbacks?.onVerticalPanEnded(translation, recognizer.velocity(in: self).y)
+            callbacks?.onVerticalPanEnded(translation, recognizer.velocity(in: self))
         case .cancelled, .failed:
-            callbacks?.onVerticalPanEnded(0, 0)
+            callbacks?.onVerticalPanEnded(.zero, .zero)
         default:
             break
         }
