@@ -1320,6 +1320,8 @@ Ein Tap auf ein Foto öffnet es groß auf schwarzem Grund, wie in Apple Fotos: s
 - [x] Viewer als eigenes Fenster über der Liste mit eigener Zoom-Animation (keine privaten APIs, kein weißer Zwischenbildschirm)
 - [x] Feinschliff nach Jos Test: helle Startansicht mit Filmstreifen und Werkzeugleiste (Teilen und Favorit als Platzhalter, Info, Löschen mit Rückfrage), Tap für Schwarz, Zusammenkneifen schließt, runde Ecken im Rückflug, Leisten erscheinen mit dem Öffnen
 - [ ] Jo entscheidet nach dem Ausprobieren: Zuordnungs-Link als Chip auf dem Foto oder als Zeilen im Info-Bereich (beides ist eingebaut)
+- [x] Feinschliff bis 2026-11-29: Filmstreifen „atmet“, Info-Seite scrollt als Ganzes mit gepinntem Foto, Werkzeugleiste als Pills, Probe-Knopf (Reagenzglas) unten rechts im Foto, Foto passt in den Bereich über dem Filmstreifen (Stand: Commit `0da6c9b`, Details in der Design-Notiz)
+- [ ] Offen bei Jo: Gerätetest; bei Fotos höher als 3:4 entscheiden, ob schmale Seitenränder bleiben oder Leisten enger rücken (Screenshot vom Gerät angefragt)
 - [ ] Speicherung und Format der Foto-Metadaten (eigene Anforderung)
 - [ ] Teilen und Favorit (eigene Anforderungen; Favorit braucht Feld im Backend)
 - [ ] Weitere Stacks: Exkursion, Specimen, Fundort, Pflanzenplot
