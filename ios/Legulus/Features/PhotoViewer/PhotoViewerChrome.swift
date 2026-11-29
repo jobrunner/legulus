@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The photo viewer's bars, laid out in the safe area over the
 /// full-screen stage: back button and capture date at the top; the
-/// link chip, the filmstrip and the toolbar at the bottom.
+/// filmstrip and the toolbar at the bottom. (The link to the photo's
+/// owner sits on the photo itself, `PhotoContextLinkButton`.)
 ///
 /// The toolbar is a row of floating pills as in Apple Photos: share and
 /// delete as round buttons at the edges, favourite and info together in
@@ -17,11 +18,9 @@ struct PhotoViewerChrome: View {
     let takenAt: Date?
     /// The date is hidden while the info panel shows it.
     let showsTitle: Bool
-    /// Chip and filmstrip; hidden while the info panel is up (the
-    /// toolbar stays).
+    /// The filmstrip; hidden while the info panel is up (the toolbar
+    /// stays).
     let showsStrip: Bool
-    /// The chip's link; nil hides the chip.
-    let link: PhotoContextLink?
     let infoShown: Bool
     /// Closes the viewer; with a link the entry screen opens it.
     let onClose: (PhotoContextLink?) -> Void
@@ -36,6 +35,11 @@ struct PhotoViewerChrome: View {
     /// Width of one symbol inside the middle pill.
     @ScaledMetric(relativeTo: .title2) private var pillSlotWidth = PhotoViewerMetrics.pillSlotWidth
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private func stripAnimation(_ base: Animation) -> Animation? {
+        AppMotion.respecting(base, reduceMotion: reduceMotion)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -83,6 +87,7 @@ struct PhotoViewerChrome: View {
         .multilineTextAlignment(.center)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("photoViewerTitle")
     }
 
     // MARK: - bottom
@@ -90,13 +95,13 @@ struct PhotoViewerChrome: View {
     private var bottomBar: some View {
         VStack(spacing: PhotoViewerMetrics.stripToToolbar) {
             if showsStrip {
-                VStack(spacing: PhotoViewerMetrics.chipToStrip) {
-                    if let link {
-                        PhotoContextChip(link: link) { onClose(link) }
-                    }
-                    PhotoFilmstrip(items: items, currentID: $currentID)
-                }
-                .transition(.opacity)
+                // Leaves quickly when the info starts to move, comes back
+                // alongside the info closing.
+                PhotoFilmstrip(items: items, currentID: $currentID)
+                    .transition(.asymmetric(
+                        insertion: .opacity.animation(stripAnimation(AppMotion.slow)),
+                        removal: .opacity.animation(stripAnimation(AppMotion.fast))
+                    ))
             }
             toolbar
         }
@@ -173,16 +178,11 @@ private extension View {
 }
 
 /// Sizes of the viewer's bars (at default text size; they scale with
-/// Dynamic Type where used). In one place because the viewer fits the
-/// photo into the room between the bars.
+/// Dynamic Type where used).
 enum PhotoViewerMetrics {
     static let backButton: CGFloat = 48
     static let toolbarHeight: CGFloat = 58
     static let pillSlotWidth: CGFloat = 66
     static let filmstripHeight: CGFloat = 40
-    static let chipHeight: CGFloat = 44
     static let stripToToolbar = AppSpacing.md
-    static let chipToStrip = AppSpacing.sm
-    /// Gap between the photo and the bars above and below it.
-    static let photoToBars = AppSpacing.sm
 }

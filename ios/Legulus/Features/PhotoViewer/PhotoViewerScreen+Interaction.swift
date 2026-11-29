@@ -77,6 +77,15 @@ extension PhotoViewerScreen {
         }
         if translation.height < -Threshold.openInfo || velocity.y < -Threshold.velocity {
             openInfo(anim)
+        } else if drag.height < 0 {
+            // Let go too early: photo and panel slide back, their layers
+            // stay until they are home.
+            infoAnimating = true
+            withAnimation(anim) {
+                drag = .zero
+            } completion: {
+                if !infoShown { infoAnimating = false }
+            }
         } else {
             withAnimation(anim) { drag = .zero }
         }
@@ -119,6 +128,11 @@ extension PhotoViewerScreen {
     /// The info panel or the photo above it is on screen.
     var infoInvolved: Bool {
         infoShown || drag.height < 0 || infoAnimating
+    }
+
+    /// The info is on its way in from the button: the filmstrip leaves.
+    var infoOpening: Bool {
+        infoAnimating && infoShown
     }
 
     /// How far the info panel is in: 0 … 1 while it slides in or out,
@@ -187,27 +201,9 @@ extension PhotoViewerScreen {
         !infoShown && drag.height > 0 ? drag.height : 0
     }
 
-    /// The room the photo is fitted into: between the bars while they
-    /// show (as in Apple Photos the photo stays clear of the filmstrip),
-    /// the whole screen on black.
-    func photoRegion(_ layout: PhotoViewerLayout) -> CGRect {
-        guard !immersive else { return layout.bounds }
-        let top = safeTop + backButtonSize + PhotoViewerMetrics.photoToBars
-        var bottom = safeBottom + toolbarHeight + PhotoViewerMetrics.stripToToolbar + filmstripHeight
-            + PhotoViewerMetrics.photoToBars
-        if stack.items.contains(where: { stack.overlayLink(for: $0) != nil }) {
-            bottom += PhotoViewerMetrics.chipHeight + PhotoViewerMetrics.chipToStrip
-        }
-        return CGRect(x: 0, y: top, width: layout.size.width, height: max(layout.size.height - top - bottom, 1))
-    }
-
-    /// The photo on screen fitted into `photoRegion`.
+    /// The photo on screen fitted into the whole screen, in both looks:
+    /// a tap only changes the backdrop, never the photo.
     func fittedPhoto(_ image: UIImage, _ layout: PhotoViewerLayout) -> CGRect {
-        PhotoViewerGeometry.fitted(image.size, in: photoRegion(layout))
-    }
-
-    func fitInsets(_ layout: PhotoViewerLayout) -> UIEdgeInsets {
-        let region = photoRegion(layout)
-        return UIEdgeInsets(top: region.minY, left: 0, bottom: layout.size.height - region.maxY, right: 0)
+        PhotoViewerGeometry.fitted(image.size, in: layout.bounds)
     }
 }

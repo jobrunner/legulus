@@ -108,6 +108,13 @@ enum AppColor {
     /// black in Light and Dark, as in Apple Photos, so the photo's own
     /// colours stand out.
     static let photoViewerBackdrop = Color.black
+    /// Round buttons laid over a photo (the photo viewer's link to the
+    /// sample): a translucent dark circle, a white symbol and a fine white
+    /// ring, readable on bright and dark photos alike; the same recipe as
+    /// the camera's controls.
+    static let photoOverlayScrim = Color.black.opacity(0.45)
+    static let photoOverlaySymbol = Color.white
+    static let photoOverlayRing = Color.white.opacity(0.35)
 
     // MARK: - Text
 

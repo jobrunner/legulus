@@ -2,12 +2,18 @@ import SwiftUI
 import UIKit
 
 /// One photo inside the zoomable view: the thumbnail's picture right
-/// away, the large one once it is decoded (off the main thread).
+/// away, the large one once it is decoded (off the main thread). The
+/// link to the photo's owner sits in its lower right corner, so it moves
+/// with the photo when paging.
 struct PhotoViewerPage: View {
     let item: PhotoStackItem
     let placeholder: UIImage?
     let maxPixel: CGFloat
-    let fitInsets: UIEdgeInsets
+    /// The owner this photo leads to (`PhotoStack.overlayLink`).
+    let link: PhotoContextLink?
+    /// The link is wanted now (bars up, nothing moving).
+    let showsLink: Bool
+    var onLink: (PhotoContextLink) -> Void
     var onLoaded: (UIImage) -> Void
     var onZoomChange: (Bool) -> Void
     var onSingleTap: () -> Void
@@ -16,6 +22,7 @@ struct PhotoViewerPage: View {
     var onPinchShrink: (CGFloat) -> Void
     var onPinchClose: (CGFloat) -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var image: UIImage?
     @State private var failed = false
 
@@ -23,7 +30,6 @@ struct PhotoViewerPage: View {
         ZStack {
             ZoomablePhotoView(
                 image: image ?? placeholder,
-                fitInsets: fitInsets,
                 onZoomChange: onZoomChange,
                 onSingleTap: onSingleTap,
                 onVerticalPan: onVerticalPan,
@@ -48,7 +54,26 @@ struct PhotoViewerPage: View {
                 }
             }
         }
+        .overlay { linkButton }
+        .animation(AppMotion.respecting(AppMotion.fast, reduceMotion: reduceMotion), value: showsLink)
         .task(id: item.id) { await load() }
+    }
+
+    /// In the photo's lower right corner, inside the photo.
+    @ViewBuilder
+    private var linkButton: some View {
+        if let link, let size = (image ?? placeholder)?.size {
+            GeometryReader { geo in
+                let rect = PhotoViewerGeometry.fitted(size, in: CGRect(origin: .zero, size: geo.size))
+                if showsLink {
+                    PhotoContextLinkButton(link: link) { onLink(link) }
+                        .padding(AppSpacing.md)
+                        .frame(width: rect.width, height: rect.height, alignment: .bottomTrailing)
+                        .position(x: rect.midX, y: rect.midY)
+                        .transition(.opacity)
+                }
+            }
+        }
     }
 
     private func load() async {
@@ -68,30 +93,47 @@ struct PhotoViewerPage: View {
     }
 }
 
-/// The link above the filmstrip: „Probe 261127/3“. One of the two ways
-/// to the owner being tried out (the other: the rows in the info panel).
-struct PhotoContextChip: View {
+/// The link to the photo's owner, round and translucent on the photo
+/// like the camera's controls: a test tube for a sample, a calendar for
+/// a fieldtrip. VoiceOver reads the owner („Probe 261127/3“).
+struct PhotoContextLinkButton: View {
     let link: PhotoContextLink
     let action: () -> Void
 
-    private let minTapTarget: CGFloat = 44
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 44
+    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 22
+    private let hairline: CGFloat = 1
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: AppSpacing.xs) {
-                Image(systemName: PhotoContextLinkStyle.systemImage(for: link))
-                    .accessibilityHidden(true)
-                Text(PhotoContextLinkStyle.kind(for: link))
-                    .font(AppFont.captionEmphasized)
-                Text(PhotoContextLinkStyle.name(for: link))
-                    .font(AppFont.caption.monospacedDigit())
-            }
-            .foregroundStyle(AppColor.textPrimary)
-            .frame(minHeight: minTapTarget)
-            .appChipStyle(fill: AppColor.surfaceSecondary)
+            icon
+                .foregroundStyle(AppColor.photoOverlaySymbol)
+                .frame(width: size, height: size)
+                .background(AppColor.photoOverlayScrim, in: Circle())
+                .overlay(Circle().strokeBorder(AppColor.photoOverlayRing, lineWidth: hairline))
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
+        .accessibilityLabel(label)
         .accessibilityHint(Text("Öffnet die Zuordnung des Fotos"))
+    }
+
+    @ViewBuilder
+    private var icon: some View {
+        switch link {
+        case .sample:
+            TestTubeIcon()
+                .frame(width: iconSize, height: iconSize)
+        case .fieldtrip:
+            Image(systemName: PhotoContextLinkStyle.systemImage(for: link))
+                .font(AppFont.headline)
+        }
+    }
+
+    private var label: Text {
+        switch link {
+        case let .sample(_, code): Text("Probe \(code)")
+        case let .fieldtrip(_, title): Text("Exkursion \(title)")
+        }
     }
 }

@@ -93,12 +93,14 @@ final class PhotoViewerTests: XCTestCase {
         first.swipeRight()
         XCTAssertTrue(app.images["Foto 1 von 2"].waitForExistence(timeout: 2))
         // Gezoomt verschiebt Wischen das Foto, statt zu blättern. Die
-        // beiden Fotos gehören zu verschiedenen Proben: bleibt der Chip
+        // beiden Fotos haben verschiedene Aufnahmedaten: bleibt der Titel
         // gleich, ist das erste Foto noch zu sehen.
+        let title = app.descendants(matching: .any)["photoViewerTitle"]
+        let firstTitle = title.label
         let firstChipLabel = chip.label
         first.pinch(withScale: 3, velocity: 2)
         first.swipeLeft()
-        XCTAssertEqual(chip.label, firstChipLabel, "Gezoomt darf nicht geblättert werden")
+        XCTAssertEqual(title.label, firstTitle, "Gezoomt darf nicht geblättert werden")
         first.doubleTap()
 
         first.swipeLeft()
@@ -109,9 +111,9 @@ final class PhotoViewerTests: XCTestCase {
         XCTAssertTrue(app.images["Foto 2 von 2"].waitForExistence(timeout: 2))
 
         // Den Filmstreifen nach rechts ziehen wählt wieder das erste Foto
-        // (der Streifen liegt unter dem Chip; für VoiceOver ist er
-        // ausgeblendet, daher über Koordinaten).
-        let stripY = chip.frame.maxY + 32
+        // (der Streifen liegt über der Werkzeugleiste; für VoiceOver ist
+        // er ausgeblendet, daher über Koordinaten).
+        let stripY = app.buttons["Details"].frame.minY - 32
         let stripStart = app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: app.frame.midX, dy: stripY))
         stripStart.press(forDuration: 0.05, thenDragTo: stripStart.withOffset(CGVector(dx: 120, dy: 0)))

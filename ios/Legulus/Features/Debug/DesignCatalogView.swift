@@ -46,6 +46,15 @@
                             }
                         }
                     }
+                    NavigationLink("TestTubeIcon") {
+                        CatalogPage {
+                            HStack(spacing: AppSpacing.lg) {
+                                TestTubeIcon().frame(width: 24, height: 24)
+                                TestTubeIcon(fillLevel: 0.6).frame(width: 44, height: 44)
+                                    .foregroundStyle(AppColor.brandPrimaryText)
+                            }
+                        }
+                    }
                     NavigationLink("AppChipStyle") {
                         CatalogPage {
                             HStack(spacing: AppSpacing.sm) {
@@ -154,6 +163,9 @@
                 .init(name: "cameraScrimText", color: AppColor.cameraScrimText),
                 .init(name: "cameraActive", color: AppColor.cameraActive),
                 .init(name: "photoViewerBackdrop", color: AppColor.photoViewerBackdrop),
+                .init(name: "photoOverlayScrim", color: AppColor.photoOverlayScrim),
+                .init(name: "photoOverlaySymbol", color: AppColor.photoOverlaySymbol),
+                .init(name: "photoOverlayRing", color: AppColor.photoOverlayRing),
                 .init(name: "separator", color: AppColor.separator),
                 .init(name: "outlineSubtle", color: AppColor.outlineSubtle)
             ]

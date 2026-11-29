@@ -47,16 +47,11 @@ extension PhotoViewerScreen {
         if infoInvolved {
             start = infoPhoto(layout)?.frame ?? .zero
         } else {
-            // Pinched in around the middle of its room, then shrunk and
-            // moved by the swipe around the middle of the screen.
-            let fitted = fittedPhoto(image, layout)
-            let region = photoRegion(layout)
-            let pinched = PhotoViewerGeometry.displayed(
-                fitted, scale: pinchScale, around: CGPoint(x: region.midX, y: region.midY), offset: .zero
-            )
+            // Pinched in and shrunk by the swipe, both around the middle of
+            // the screen, then moved by the swipe.
             start = PhotoViewerGeometry.displayed(
-                pinched,
-                scale: pagerScale(layout),
+                fittedPhoto(image, layout),
+                scale: pagerScale(layout) * pinchScale,
                 around: CGPoint(x: layout.bounds.midX, y: layout.bounds.midY),
                 offset: CGSize(width: dragX, height: photoOffset(layout))
             )
