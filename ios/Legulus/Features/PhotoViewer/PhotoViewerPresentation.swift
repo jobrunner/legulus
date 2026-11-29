@@ -57,6 +57,9 @@ private struct PhotoViewerPresentation: ViewModifier {
     @State private var isPresented = false
     @State private var linkTarget: PhotoContextLink?
 
+    /// A few frames: long enough for the list to show the thumbnail again.
+    private static let windowRemovalDelay: TimeInterval = 0.05
+
     func body(content: Content) -> some View {
         content
             .environment(\.photoViewerPresenter, presenter)
@@ -93,10 +96,13 @@ private struct PhotoViewerPresentation: ViewModifier {
     }
 
     private func close(_ request: PhotoViewerRequest, opening link: PhotoContextLink?) {
-        window.hide()
+        // The thumbnail comes back first; the list redraws it a frame
+        // later. Until then the landed photo covers it exactly, so the
+        // window goes a moment after instead of leaving a gap for a frame.
+        presenter.hiddenPhotoID = nil
+        window.hide(after: Self.windowRemovalDelay)
         isPresented = false
         self.request = nil
-        presenter.hiddenPhotoID = nil
         if let link, !request.stack.isOrigin(link) {
             linkTarget = link
         }

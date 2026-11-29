@@ -20,6 +20,29 @@ final class PhotoViewerGeometryTests: XCTestCase {
         XCTAssertEqual(PhotoViewerGeometry.fitted(.zero, in: screen), screen)
     }
 
+    /// Platz zwischen den Leisten: von 100 (unter der oberen Leiste) bis
+    /// 660 (über dem Filmstreifen), unten also mehr belegt als oben.
+    private let room = CGRect(x: 0, y: 100, width: 400, height: 560)
+
+    func testPlaced_FitsInRoom_SitsInTheMiddleOfTheScreen() {
+        // 4:3 quer: 400 × 300, Mitte des Bildschirms ist 400.
+        let rect = PhotoViewerGeometry.placed(CGSize(width: 4000, height: 3000), in: room, centredIn: screen)
+        XCTAssertEqual(rect, CGRect(x: 0, y: 250, width: 400, height: 300))
+    }
+
+    func testPlaced_MiddleWouldReachTheStrip_MovesUpJustEnough() {
+        // Quadratisch: 400 × 400 hätte in der Mitte unten 600, passt
+        // also noch; bei Platz bis 560 rückt es an den Filmstreifen.
+        let shorter = CGRect(x: 0, y: 100, width: 400, height: 460)
+        let rect = PhotoViewerGeometry.placed(CGSize(width: 1000, height: 1000), in: shorter, centredIn: screen)
+        XCTAssertEqual(rect, CGRect(x: 0, y: 160, width: 400, height: 400))
+    }
+
+    func testPlaced_TallerThanRoom_FillsTheRoomHeight() {
+        let rect = PhotoViewerGeometry.placed(CGSize(width: 1000, height: 2000), in: room, centredIn: screen)
+        XCTAssertEqual(rect, CGRect(x: 60, y: 100, width: 280, height: 560))
+    }
+
     func testDisplayed_ScalesAroundCentreThenMoves() {
         let fitted = CGRect(x: 0, y: 250, width: 400, height: 300)
         let rect = PhotoViewerGeometry.displayed(

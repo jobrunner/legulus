@@ -34,11 +34,19 @@ final class PhotoViewerWindow {
         return true
     }
 
-    func hide() {
-        window?.isHidden = true
+    /// Gives the app's window back at once (touches, VoiceOver, key
+    /// status); the viewer's window itself goes `delay` later. It is
+    /// already out of reach then, and a viewer opened meanwhile has a
+    /// window of its own.
+    func hide(after delay: TimeInterval = 0) {
+        let closing = window
+        closing?.isUserInteractionEnabled = false
         window = nil
         previousKeyWindow?.accessibilityElementsHidden = false
         previousKeyWindow?.makeKey()
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            closing?.isHidden = true
+        }
     }
 }
 

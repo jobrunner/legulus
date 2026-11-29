@@ -185,6 +185,6 @@ enum PhotoViewerMetrics {
     static let pillSlotWidth: CGFloat = 66
     static let filmstripHeight: CGFloat = 40
     static let stripToToolbar = AppSpacing.md
-    /// Gap between the fitted photo and the filmstrip below it.
-    static let photoToStrip = AppSpacing.sm
+    /// Gap between the photo and the bars above and below it.
+    static let photoToBars = AppSpacing.sm
 }

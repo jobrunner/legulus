@@ -67,10 +67,8 @@ struct PhotoViewerPage: View {
     private var linkButton: some View {
         if let link, let size = (image ?? placeholder)?.size {
             GeometryReader { geo in
-                let rect = PhotoViewerGeometry.fitted(
-                    size,
-                    in: CGRect(origin: .zero, size: geo.size).inset(by: fitInsets)
-                )
+                let bounds = CGRect(origin: .zero, size: geo.size)
+                let rect = PhotoViewerGeometry.placed(size, in: bounds.inset(by: fitInsets), centredIn: bounds)
                 if showsLink {
                     PhotoContextLinkButton(link: link) { onLink(link) }
                         .padding(AppSpacing.md)
@@ -109,19 +107,30 @@ struct PhotoContextLinkButton: View {
     @ScaledMetric(relativeTo: .body) private var size: CGFloat = 44
     @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 22
     private let hairline: CGFloat = 1
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    private var scrim: Color {
+        contrast == .increased ? AppColor.photoOverlayScrimIncreased : AppColor.photoOverlayScrim
+    }
 
     var body: some View {
         Button(action: action) {
             icon
                 .foregroundStyle(AppColor.photoOverlaySymbol)
                 .frame(width: size, height: size)
-                .background(AppColor.photoOverlayScrim, in: Circle())
+                .background {
+                    Circle()
+                        .fill(.ultraThinMaterial)
+                        .overlay(Circle().fill(scrim))
+                        .environment(\.colorScheme, .dark)
+                }
                 .overlay(Circle().strokeBorder(AppColor.photoOverlayRing, lineWidth: hairline))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityHint(Text("Öffnet die Zuordnung des Fotos"))
+        .accessibilityIdentifier("photoContextLink")
     }
 
     @ViewBuilder

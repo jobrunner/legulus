@@ -18,6 +18,26 @@ enum PhotoViewerGeometry {
         )
     }
 
+    /// The photo on the stage, as in Apple Photos: fitted into `room`
+    /// (the part the bars leave free) and as close to the middle of
+    /// `bounds` (the whole screen) as the room allows. The bars take more
+    /// at the bottom than at the top, so centring in the room itself
+    /// would push the photo up.
+    ///
+    /// The one place that decides where the photo sits: the pager, the
+    /// flights and the link on the photo all go through here.
+    static func placed(_ imageSize: CGSize, in room: CGRect, centredIn bounds: CGRect) -> CGRect {
+        let fit = fitted(imageSize, in: room)
+        let top = placedTop(height: fit.height, in: room, centredIn: bounds)
+        return CGRect(x: fit.minX, y: top, width: fit.width, height: fit.height)
+    }
+
+    /// Top of something `height` tall that fits into `room`: centred in
+    /// `bounds`, moved just enough to stay inside `room`.
+    static func placedTop(height: CGFloat, in room: CGRect, centredIn bounds: CGRect) -> CGFloat {
+        min(max(bounds.midY - height / 2, room.minY), room.maxY - height)
+    }
+
     /// Where `rect` ends up after `.scaleEffect(scale)` around `center`
     /// followed by `.offset(offset)`: the photo as it is on screen
     /// during a swipe.

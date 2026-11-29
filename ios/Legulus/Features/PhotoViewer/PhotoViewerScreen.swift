@@ -27,6 +27,7 @@ struct PhotoViewerScreen: View {
     @Environment(\.displayScale) private var displayScale
     /// Room below the info panel's content for the toolbar pills.
     @ScaledMetric(relativeTo: .title2) private var toolbarClearance: CGFloat = 96
+    @ScaledMetric(relativeTo: .title3) var backButtonSize = PhotoViewerMetrics.backButton
     @ScaledMetric(relativeTo: .title2) var toolbarHeight = PhotoViewerMetrics.toolbarHeight
     @ScaledMetric(relativeTo: .body) var filmstripHeight = PhotoViewerMetrics.filmstripHeight
 
@@ -46,6 +47,16 @@ struct PhotoViewerScreen: View {
     @State var infoSettled = false
     /// Scroll offset of the settled info page, positive = panel up.
     @State var infoScroll: CGFloat = 0
+    /// How far the info page was pulled down past its top when closing
+    /// started: the sliding layers take it over, so the hand-over from
+    /// the page shows exactly the same picture.
+    @State var infoPull: CGFloat = 0
+    /// Scroll position of the info page: back to the top whenever it
+    /// gives way to the sliding layers, so it starts there next time.
+    @State var infoScrollPosition = ScrollPosition(edge: .top)
+    /// The photo whose info panel is built ahead, hidden: set once the
+    /// pager has come to rest on it (`prepareInfo`).
+    @State private var preparedInfoID: String?
     /// Top safe-area inset: the photo above the info panel starts below it.
     @State var safeTop: CGFloat = 0
     @State var safeBottom: CGFloat = 0
@@ -106,8 +117,13 @@ struct PhotoViewerScreen: View {
         barsShown && !immersive && !infoInvolved && !dismissing && !zoomed && drag == .zero
     }
 
+    /// The bars are on screen.
+    private var chromeShown: Bool {
+        barsShown && !immersive && !dismissing
+    }
+
     /// The photo is being swiped down or pinched in: the bars make room.
-    private var dismissing: Bool {
+    var dismissing: Bool {
         (!infoShown && drag.height > 0) || pinchScale < 1
     }
 
@@ -118,7 +134,10 @@ struct PhotoViewerScreen: View {
             }
             .ignoresSafeArea()
 
-            if barsShown, !immersive, !dismissing, let item = currentItem {
+            if let item = currentItem {
+                // Always in the hierarchy, shown and hidden by opacity only:
+                // a removal transition dropped the bars for a frame at the
+                // start of the closing flight and then faded a ghost of them.
                 PhotoViewerChrome(
                     items: stack.items,
                     currentID: $currentID,
@@ -132,17 +151,24 @@ struct PhotoViewerScreen: View {
                 )
                 // The filmstrip leaves quickly as soon as the info moves.
                 .animation(animation(AppMotion.fast), value: infoInvolved)
-                .transition(.opacity)
+                .opacity(chromeShown ? 1 : 0)
+                .allowsHitTesting(chromeShown)
+                .accessibilityHidden(!chromeShown)
             }
         }
         .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { insets in
             safeTop = insets.top
             safeBottom = insets.bottom
         }
-        .statusBarHidden(immersive || !barsShown)
+        // Only on black: as in Apple Photos the status bar stays through
+        // the flights.
+        .statusBarHidden(immersive)
         .animation(animation(AppMotion.fast), value: immersive)
         .animation(animation(AppMotion.fast), value: infoShown)
-        .task(id: currentID) { await loadDetails() }
+        .task(id: currentID) {
+            await loadDetails()
+            await prepareInfo()
+        }
         .onChange(of: currentID) { _, id in
             if let id { onCurrentChange(id) }
         }
@@ -216,37 +242,72 @@ struct PhotoViewerScreen: View {
         }
     }
 
-    /// The info panel: one scrolling page once at rest, otherwise the
-    /// top of the panel sliding in or out with the photo.
+    /// The info panel in its two forms: the sliding layer (on its way in
+    /// or out, following a swipe) and the scrolling page (at rest).
+    ///
+    /// Both stay built while the viewer rests on a photo, hidden; switching
+    /// between them and the plain photo only changes their visibility.
+    /// Building the panel takes 40-60 ms on an iPhone 14 Pro (text
+    /// layout); done on demand it froze the start of every swipe up and
+    /// every switch between layer and page.
     @ViewBuilder
     private func infoLayer(_ item: PhotoStackItem, layout: PhotoViewerLayout) -> some View {
-        if infoSettled {
-            PhotoInfoPage(
-                spacerHeight: layout.infoPanelTop,
-                panelMinHeight: layout.panelHeight,
-                bottomInset: toolbarClearance,
-                panel: { infoPanel(item, layout: layout) },
-                onScroll: { infoScroll = $0 },
-                onClose: closeInfo
-            )
-        } else if infoInvolved {
-            // On its way in or out: the panel from its top edge down to the
-            // bottom of the screen, as the settled page shows it.
-            infoPanel(item, layout: layout)
-                .frame(height: max(layout.size.height - panelTop(layout), 0), alignment: .top)
-                .background(AppColor.surfaceGrouped)
-                .offset(y: panelTop(layout))
-                // Attached under the photo from the first move; fades in
-                // over the first stretch so it does not pop up.
-                .opacity(min(infoProgress(layout) * 4, 1))
-                .allowsHitTesting(false)
+        let needed = infoInvolved || infoSettled
+        if let panelItem = needed ? item : stack.items.first(where: { $0.id == preparedInfoID }) {
+            ZStack(alignment: .top) {
+                PhotoInfoPage(
+                    spacerHeight: layout.infoPanelTop,
+                    panelMinHeight: layout.panelHeight,
+                    bottomInset: toolbarClearance,
+                    position: $infoScrollPosition,
+                    panel: { infoPanel(panelItem, accessible: infoSettled) },
+                    onScroll: { if infoSettled { infoScroll = $0 } },
+                    onClose: { velocity in closeInfo(velocity: velocity, layout: layout) }
+                )
+                .opacity(infoSettled ? 1 : 0)
+                .allowsHitTesting(infoSettled)
+                .accessibilityHidden(!infoSettled)
+
+                // On its way in or out: the panel laid out exactly as the
+                // page lays it out (its natural height, at least the panel
+                // height, room for the toolbar), so the switch moves nothing.
+                // The overlay keeps the tall panel from growing the stage.
+                Color.clear
+                    .overlay(alignment: .top) {
+                        infoPanel(panelItem, accessible: false)
+                            .padding(.bottom, toolbarClearance)
+                            .frame(minHeight: layout.panelHeight, alignment: .top)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .background(AppColor.surfaceGrouped)
+                            .offset(y: panelTop(layout))
+                    }
+                    // Attached under the photo from the first move; fades in
+                    // over the first stretch so it does not pop up.
+                    .opacity(!infoSettled && infoInvolved ? min(infoProgress(layout) * 4, 1) : 0)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
     }
 
-    private func infoPanel(_ item: PhotoStackItem, layout: PhotoViewerLayout) -> some View {
+    /// Equatable, so a swipe (which changes the viewer's state every
+    /// frame) does not evaluate the panel again. Hidden from VoiceOver
+    /// while it is not on screen.
+    private func infoPanel(_ item: PhotoStackItem, accessible: Bool) -> some View {
         PhotoInfoPanel(item: item, details: details[item.id]) { link in
-            close(opening: link, layout: layout)
+            closeRequest = CloseRequest(link: link)
         }
+        .equatable()
+        .accessibilityHidden(!accessible)
+    }
+
+    /// Builds the info panel of the photo on screen ahead, once the pager
+    /// has rested on it for a moment: building it while paging would
+    /// make the paging stutter. Cancelled when the photo changes first.
+    private func prepareInfo() async {
+        try? await Task.sleep(for: .milliseconds(300))
+        guard !Task.isCancelled else { return }
+        preparedInfoID = currentID
     }
 
     /// The best picture of the photo on screen so far.

@@ -164,6 +164,7 @@
                 .init(name: "cameraActive", color: AppColor.cameraActive),
                 .init(name: "photoViewerBackdrop", color: AppColor.photoViewerBackdrop),
                 .init(name: "photoOverlayScrim", color: AppColor.photoOverlayScrim),
+                .init(name: "photoOverlayScrimIncreased", color: AppColor.photoOverlayScrimIncreased),
                 .init(name: "photoOverlaySymbol", color: AppColor.photoOverlaySymbol),
                 .init(name: "photoOverlayRing", color: AppColor.photoOverlayRing),
                 .init(name: "separator", color: AppColor.separator),
@@ -367,7 +368,9 @@
                 ("base", AppMotion.base),
                 ("slow", AppMotion.slow),
                 ("spring", AppMotion.spring),
-                ("photoZoom", AppMotion.photoZoom)
+                ("photoZoom", AppMotion.photoZoom),
+                ("photoZoomBack", AppMotion.photoZoomBack),
+                ("swipeFinish", AppMotion.swipeFinish(initialVelocity: 0))
             ]
         }
     }

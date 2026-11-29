@@ -39,35 +39,64 @@ extension PhotoViewerScreen {
             animateIn()
         } else {
             infoAnimating = true
-            DispatchQueue.main.async(execute: animateIn)
+            NextFrame.run(animateIn)
         }
     }
 
-    /// From wherever the page is scrolled: the drag takes over the
-    /// panel's position, then panel and photo animate back.
-    func closeInfo() {
-        if infoSettled {
-            drag = CGSize(width: 0, height: -infoScroll)
-            infoScroll = 0
-            infoSettled = false
+    /// From wherever the page is scrolled or pulled: the layers take over
+    /// the panel's position exactly (scrolled up as drag, pulled down as
+    /// `infoPull`), then panel and photo animate back. After a pull the
+    /// animation carries on at its speed (`velocity`, points per second).
+    func closeInfo(velocity: CGFloat = 0, layout: PhotoViewerLayout? = nil) {
+        let anim: Animation? = if velocity > 0, let layout {
+            animation(AppMotion.swipeFinish(initialVelocity: velocity / closeDistance(layout)))
+        } else {
+            animation(AppMotion.slow)
+        }
+        let animateOut = {
+            withAnimation(anim) {
+                infoShown = false
+                drag = .zero
+                infoPull = 0
+            } completion: {
+                if !infoShown { infoAnimating = false }
+            }
         }
         // The layers stay until the panel is out and the photo back in place.
         infoAnimating = true
-        withAnimation(animation(AppMotion.slow)) {
-            infoShown = false
-            drag = .zero
-        } completion: {
-            if !infoShown { infoAnimating = false }
+        if infoSettled {
+            // The page gives way to the layers, which show the same picture.
+            if infoScroll < 0 {
+                infoPull = -infoScroll
+            } else {
+                drag = CGSize(width: 0, height: -infoScroll)
+            }
+            infoScroll = 0
+            infoSettled = false
+            infoScrollPosition.scrollTo(edge: .top)
+            NextFrame.run(animateOut)
+        } else {
+            animateOut()
         }
     }
 
+    /// Distance the panel's top edge still travels when the info closes:
+    /// from where it is down to the photo's lower edge in the pager.
+    private func closeDistance(_ layout: PhotoViewerLayout) -> CGFloat {
+        guard let image = currentImage else { return layout.panelHeight }
+        return max(fittedPhoto(image, layout).maxY - panelTop(layout), 1)
+    }
+
     func handlePanEnded(_ translation: CGSize, _ velocity: CGPoint, layout: PhotoViewerLayout) {
-        let anim = animation(AppMotion.spring)
+        // The finish continues at the finger's speed, relative to the
+        // distance still to go; positive towards the target.
+        let remainingUp = max(panelTop(layout) - layout.infoPanelTop, 1)
+        let finishOpen = animation(AppMotion.swipeFinish(initialVelocity: -velocity.y / remainingUp))
         if infoShown {
             if translation.height > Threshold.closeInfo || velocity.y > Threshold.velocity {
-                closeInfo()
+                closeInfo(velocity: velocity.y, layout: layout)
             } else {
-                openInfo(anim)
+                openInfo(finishOpen)
             }
             return
         }
@@ -76,18 +105,20 @@ extension PhotoViewerScreen {
             return
         }
         if translation.height < -Threshold.openInfo || velocity.y < -Threshold.velocity {
-            openInfo(anim)
+            openInfo(finishOpen)
         } else if drag.height < 0 {
             // Let go too early: photo and panel slide back, their layers
             // stay until they are home.
             infoAnimating = true
-            withAnimation(anim) {
+            withAnimation(animation(AppMotion.swipeFinish(initialVelocity: velocity.y / max(-drag.height, 1)))) {
                 drag = .zero
             } completion: {
                 if !infoShown { infoAnimating = false }
             }
         } else {
-            withAnimation(anim) { drag = .zero }
+            withAnimation(animation(AppMotion.swipeFinish(initialVelocity: -velocity.y / max(drag.height, 1)))) {
+                drag = .zero
+            }
         }
     }
 
@@ -151,7 +182,7 @@ extension PhotoViewerScreen {
         if infoSettled {
             return layout.infoPanelTop - infoScroll
         }
-        return layout.size.height - layout.panelHeight * max(infoProgress(layout), 1)
+        return layout.size.height - layout.panelHeight * max(infoProgress(layout), 1) + infoPull
     }
 
     /// Where the top of the info panel is right now: while it slides in
@@ -202,27 +233,63 @@ extension PhotoViewerScreen {
     }
 
     /// The room the photo is fitted into, the same in both looks (a tap
-    /// only changes the backdrop, never the photo): from below the status
-    /// bar to just above the filmstrip. A 3:4 photo fills the width; a
-    /// taller one keeps clear of the filmstrip with narrow side margins.
+    /// only changes the backdrop, never the photo): between the back
+    /// button and the filmstrip. A 3:4 photo fills the width; a taller
+    /// one keeps clear of the bars with narrow side margins.
     func photoRegion(_ layout: PhotoViewerLayout) -> CGRect {
+        let top = safeTop + backButtonSize + PhotoViewerMetrics.photoToBars
         let bottom = safeBottom + toolbarHeight + PhotoViewerMetrics.stripToToolbar + filmstripHeight
-            + PhotoViewerMetrics.photoToStrip
+            + PhotoViewerMetrics.photoToBars
         return CGRect(
             x: 0,
-            y: safeTop,
+            y: top,
             width: layout.size.width,
-            height: max(layout.size.height - safeTop - bottom, 1)
+            height: max(layout.size.height - top - bottom, 1)
         )
     }
 
-    /// The photo on screen fitted into `photoRegion`.
+    /// The photo on screen: in `photoRegion`, as close to the middle of
+    /// the screen as it allows (`PhotoViewerGeometry.placed`).
     func fittedPhoto(_ image: UIImage, _ layout: PhotoViewerLayout) -> CGRect {
-        PhotoViewerGeometry.fitted(image.size, in: photoRegion(layout))
+        PhotoViewerGeometry.placed(image.size, in: photoRegion(layout), centredIn: layout.bounds)
     }
 
     func fitInsets(_ layout: PhotoViewerLayout) -> UIEdgeInsets {
         let region = photoRegion(layout)
         return UIEdgeInsets(top: region.minY, left: 0, bottom: layout.size.height - region.maxY, right: 0)
+    }
+}
+
+/// Runs a block once the next frame is on screen.
+///
+/// Building the info panel takes a few frames (text layout, about 45 ms
+/// on an iPhone 14 Pro). An animation started in the same run-loop turn
+/// already runs while that frame is being built and then jumps ahead.
+/// So the layers first appear in their starting position, which looks
+/// the same as before, and the animation starts after that frame.
+@MainActor
+private final class NextFrame {
+    private let body: () -> Void
+    private var link: CADisplayLink?
+    /// Keeps itself alive until the frame has come.
+    private var retainedSelf: NextFrame?
+
+    private init(_ body: @escaping () -> Void) {
+        self.body = body
+    }
+
+    static func run(_ body: @escaping () -> Void) {
+        let next = NextFrame(body)
+        next.retainedSelf = next
+        let link = CADisplayLink(target: next, selector: #selector(fire))
+        next.link = link
+        link.add(to: .main, forMode: .common)
+    }
+
+    @objc private func fire() {
+        link?.invalidate()
+        link = nil
+        retainedSelf = nil
+        body()
     }
 }

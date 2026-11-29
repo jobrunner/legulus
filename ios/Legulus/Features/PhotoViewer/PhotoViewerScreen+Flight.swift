@@ -38,7 +38,7 @@ extension PhotoViewerScreen {
     func close(opening link: PhotoContextLink?, layout: PhotoViewerLayout) {
         guard isOpen, let item = currentItem,
               let image = pageImages[item.id] ?? presenter.images[item.id],
-              let anim = animation(AppMotion.photoZoom)
+              let anim = animation(AppMotion.photoZoomBack)
         else {
             onClose(link)
             return
@@ -56,7 +56,12 @@ extension PhotoViewerScreen {
                 offset: CGSize(width: dragX, height: photoOffset(layout))
             )
         }
-        // Freeze what is on screen, then animate from there.
+        // Freeze what is on screen, then animate from there. Bars a swipe
+        // or pinch has already hidden stay hidden: resetting the drag
+        // below would otherwise bring them back for the fade.
+        if dismissing {
+            barsShown = false
+        }
         backdropOpacity *= 1 - dismissProgress(layout)
         drag = .zero
         pinchScale = 1

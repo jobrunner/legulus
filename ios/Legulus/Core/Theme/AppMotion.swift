@@ -23,6 +23,20 @@ enum AppMotion {
     /// thumbnail.
     static let photoZoom: Animation = .spring(duration: 0.28, bounce: 0)
 
+    /// The photo flying back into its thumbnail: quicker than the way
+    /// out, as in Apple Photos (about 110 ms to nine tenths of the way).
+    static let photoZoomBack: Animation = .spring(duration: 0.2, bounce: 0)
+
+    /// Finishing what a swipe started (the photo viewer's info panel):
+    /// carries on at the finger's speed and comes to rest without
+    /// overshooting. `initialVelocity` is relative to the distance still
+    /// to go (1 = that distance per second), positive towards the target;
+    /// a finger moving the other way starts it from rest instead of
+    /// swinging out first.
+    static func swipeFinish(initialVelocity: Double) -> Animation {
+        .interpolatingSpring(duration: 0.35, bounce: 0, initialVelocity: min(max(initialVelocity, 0), 20))
+    }
+
     /// Wraps an animation with the user's Reduce-Motion setting in
     /// mind. Pass the env value from
     /// `@Environment(\.accessibilityReduceMotion)` and use the result

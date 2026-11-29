@@ -260,21 +260,23 @@ final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
     /// The image's size fitted into the fit area, keeping its aspect.
     private func fittedSize() -> CGSize {
         let area = fitArea
-        guard let image, image.size.width > 0, image.size.height > 0,
-              area.width > 0, area.height > 0
-        else { return area.size }
-        let scale = min(area.width / image.size.width, area.height / image.size.height)
-        return CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        guard let image, area.width > 0, area.height > 0 else { return area.size }
+        return PhotoViewerGeometry.fitted(image.size, in: area).size
     }
 
-    /// Centres the image in the fit area while it fits there, in the
-    /// bounds while it is larger than the area but smaller than the
-    /// bounds.
+    /// Places the image while it fits the fit area (also slightly zoomed)
+    /// by the rule of the flights and the link on the photo
+    /// (`PhotoViewerGeometry.placedTop`); centred in the bounds while it
+    /// is larger than the area but smaller than the bounds.
     private func centerContent() {
         let area = fitArea
         let horizontal = max(0, (bounds.width - contentSize.width) / 2)
         let top: CGFloat = if contentSize.height <= area.height {
-            area.minY + (area.height - contentSize.height) / 2
+            PhotoViewerGeometry.placedTop(
+                height: contentSize.height,
+                in: area,
+                centredIn: CGRect(origin: .zero, size: bounds.size)
+            )
         } else {
             max(0, (bounds.height - contentSize.height) / 2)
         }

@@ -109,10 +109,12 @@ enum AppColor {
     /// colours stand out.
     static let photoViewerBackdrop = Color.black
     /// Round buttons laid over a photo (the photo viewer's link to the
-    /// sample): a translucent dark circle, a white symbol and a fine white
-    /// ring, readable on bright and dark photos alike; the same recipe as
-    /// the camera's controls.
-    static let photoOverlayScrim = Color.black.opacity(0.45)
+    /// sample): a light dark tint over a blur (`.ultraThinMaterial` in
+    /// Dark), a white symbol and a fine white ring. The blur keeps the
+    /// symbol readable on busy photos without darkening them much.
+    static let photoOverlayScrim = Color.black.opacity(0.15)
+    /// The same with Increase Contrast: clearly darker.
+    static let photoOverlayScrimIncreased = Color.black.opacity(0.45)
     static let photoOverlaySymbol = Color.white
     static let photoOverlayRing = Color.white.opacity(0.35)
 

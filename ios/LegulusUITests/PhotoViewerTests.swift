@@ -7,8 +7,11 @@ import XCTest
 /// nachtragen → Aus Foto“ aus der Mediathek des Simulators; die
 /// Test-Instanz wird vor jedem Lauf neu aufgesetzt.
 final class PhotoViewerTests: XCTestCase {
-    /// Der Chip auf dem Foto: „Probe“ mit dem Code („120808/1“).
-    private static let sampleChip = NSPredicate(format: "label BEGINSWITH 'Probe' AND label CONTAINS '/'")
+    /// Der Chip auf dem Foto („Probe 120808/1“). Über den Identifier, nicht
+    /// über das Label: das Info-Panel liegt vorab gebaut und versteckt im
+    /// Viewer, und der Elementbaum von XCUITest enthält seine Zeilen
+    /// („Probe, 120808/1“), obwohl VoiceOver sie nicht erreicht.
+    private static let sampleChip = NSPredicate(format: "identifier == 'photoContextLink'")
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -51,23 +54,32 @@ final class PhotoViewerTests: XCTestCase {
         )
         attachScreenshot(app, "viewer-from-sample")
 
+        // Offen oder zu zeigt „Details“ als ausgewählt; die Texte des Panels
+        // stehen auch versteckt im Elementbaum.
+        let details = app.buttons["Details"]
         page.swipeUp()
-        let fileSection = app.staticTexts.matching(NSPredicate(format: "label ==[c] 'Datei'")).firstMatch
-        XCTAssertTrue(fileSection.waitForExistence(timeout: 5), "Details erscheinen nicht")
+        XCTAssertTrue(waitForSelection(details, true), "Details erscheinen nicht")
+        let infoPage = app.scrollViews["photoInfoPage"]
+        XCTAssertTrue(waitForHittable(infoPage), "Detailseite rastet nicht ein")
         attachScreenshot(app, "viewer-info")
         // Foto und Details scrollen als eine Seite.
+        let fileSection = infoPage.staticTexts.matching(NSPredicate(format: "label ==[c] 'Datei'")).firstMatch
         let before = fileSection.frame.minY
         app.swipeUp()
         XCTAssertLessThan(fileSection.frame.minY, before, "Die Detailseite scrollt nicht als Ganzes")
         attachScreenshot(app, "viewer-info-scrolled")
         // Die Werkzeugleiste bleibt bei den Details sichtbar, „Details“
-        // ist ausgewählt und schließt sie wieder.
-        let details = app.buttons["Details"]
+        // schließt sie wieder.
         XCTAssertTrue(details.exists, "Werkzeugleiste fehlt bei den Details")
-        XCTAssertTrue(details.isSelected, "„Details“ zeigt sich nicht als ausgewählt")
         details.tap()
-        XCTAssertTrue(fileSection.waitForNonExistence(timeout: 5), "Details schließen nicht")
-        XCTAssertFalse(details.isSelected)
+        XCTAssertTrue(waitForSelection(details, false), "Details schließen nicht")
+        // Der Knopf öffnet die Details auch.
+        details.tap()
+        XCTAssertTrue(waitForSelection(details, true), "„Details“ öffnet die Details nicht")
+        XCTAssertTrue(waitForHittable(infoPage), "Detailseite rastet nach dem Knopf nicht ein")
+        // Die Seite über ihren Anfang hinaus nach unten ziehen schließt sie.
+        infoPage.swipeDown(velocity: .fast)
+        XCTAssertTrue(waitForSelection(details, false), "Herunterziehen schließt die Details nicht")
         page.swipeDown()
         XCTAssertTrue(app.textFields["Sample-Code"].waitForExistence(timeout: 5), "Viewer schließt nicht")
     }
@@ -179,6 +191,16 @@ final class PhotoViewerTests: XCTestCase {
     }
 
     // MARK: - helpers
+
+    private func waitForSelection(_ element: XCUIElement, _ selected: Bool) -> Bool {
+        let predicate = NSPredicate(format: "isSelected == %@", NSNumber(value: selected))
+        return XCTWaiter().wait(for: [expectation(for: predicate, evaluatedWith: element)], timeout: 5) == .completed
+    }
+
+    private func waitForHittable(_ element: XCUIElement) -> Bool {
+        let predicate = NSPredicate(format: "isHittable == true")
+        return XCTWaiter().wait(for: [expectation(for: predicate, evaluatedWith: element)], timeout: 5) == .completed
+    }
 
     /// „Probe nachtragen → Aus Foto“ mit einem Foto der Mediathek; endet
     /// im Sample-Editor der neuen Probe.

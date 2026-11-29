@@ -16,10 +16,14 @@ struct PhotoInfoPage<Panel: View>: View {
     let panelMinHeight: CGFloat
     /// Room below the panel's content for the toolbar floating over it.
     let bottomInset: CGFloat
+    /// The viewer puts the page back to the top while it is hidden.
+    @Binding var position: ScrollPosition
     @ViewBuilder let panel: Panel
     /// Scroll offset, positive = panel moved up.
     let onScroll: (CGFloat) -> Void
-    let onClose: () -> Void
+    /// Closes the info; the speed (points per second, down) of a pull
+    /// that ended it, 0 for a tap.
+    let onClose: (CGFloat) -> Void
 
     /// Pull past the top that closes on release.
     private static var closeDistance: CGFloat {
@@ -34,7 +38,7 @@ struct PhotoInfoPage<Panel: View>: View {
                 Color.clear
                     .frame(height: spacerHeight)
                     .contentShape(Rectangle())
-                    .onTapGesture(perform: onClose)
+                    .onTapGesture { onClose(0) }
                     .accessibilityHidden(true)
 
                 // Square top edge: it meets the photo's lower edge flush.
@@ -45,15 +49,20 @@ struct PhotoInfoPage<Panel: View>: View {
             }
         }
         .scrollIndicators(.hidden)
+        .scrollPosition($position)
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             geometry.contentOffset.y + geometry.contentInsets.top
         } action: { _, newOffset in
             offset = newOffset
             onScroll(newOffset)
         }
-        .onScrollPhaseChange { old, _ in
-            if old == .interacting, offset < -Self.closeDistance { onClose() }
+        .onScrollPhaseChange { old, _, context in
+            if old == .interacting, offset < -Self.closeDistance {
+                // Pulling down lowers the content offset.
+                onClose(max(-(context.velocity?.dy ?? 0), 0))
+            }
         }
         .accessibilityAddTraits(.isModal)
+        .accessibilityIdentifier("photoInfoPage")
     }
 }

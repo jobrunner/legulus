@@ -264,3 +264,11 @@ enum PhotoContextLinkStyle {
         }
     }
 }
+
+/// Equal when it shows the same: the link action does not count, so the
+/// viewer can skip the panel while only its own state changes.
+extension PhotoInfoPanel: Equatable {
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.item == rhs.item && lhs.details == rhs.details
+    }
+}
