@@ -4,6 +4,9 @@ import SwiftUI
 /// where it belongs (sample, fieldtrip), and what the file says about
 /// the camera, the position and itself.
 ///
+/// Does not scroll by itself: the viewer scrolls photo and panel as one
+/// page, so the panel can grow without getting cramped.
+///
 /// The rows for sample and fieldtrip lead there (`onOpenLink`; the
 /// viewer closes and the entry screen pushes the target). Together with
 /// the chip on the photo this is one of the two ways to the owner that
@@ -19,31 +22,29 @@ struct PhotoInfoPanel: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: AppSpacing.lg) {
-                header
-                if !item.links.isEmpty {
-                    AppCard { links }
-                }
-                if let details {
-                    if !cameraValues(details).isEmpty || details.cameraModel != nil {
-                        AppCard { camera(details) }
-                    }
-                    if let coordinate = details.coordinate {
-                        AppCard { position(coordinate) }
-                    }
-                    AppCard { file(details) }
-                } else {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                }
+        VStack(alignment: .leading, spacing: AppSpacing.lg) {
+            header
+            if !item.links.isEmpty {
+                AppCard { links }
             }
-            .padding(AppSpacing.lg)
-            // Clear of the home indicator: the panel lies in the
-            // viewer's full-screen stage.
-            .padding(.bottom, AppSpacing.xl)
+            if let details {
+                if !cameraValues(details).isEmpty || details.cameraModel != nil {
+                    AppCard { camera(details) }
+                }
+                if let coordinate = details.coordinate {
+                    AppCard { position(coordinate) }
+                }
+                AppCard { file(details) }
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+            }
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .padding(AppSpacing.lg)
+        // Clear of the home indicator: the panel lies in the viewer's
+        // full-screen stage.
+        .padding(.bottom, AppSpacing.xl)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(AppColor.surfaceGrouped)
     }
 

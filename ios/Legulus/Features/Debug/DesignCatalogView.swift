@@ -288,6 +288,7 @@
             .init(name: "sectionTitle", font: AppFont.sectionTitle),
             .init(name: "sectionHeading", font: AppFont.sectionHeading),
             .init(name: "headline", font: AppFont.headline),
+            .init(name: "barIcon", font: AppFont.barIcon),
             .init(name: "body", font: AppFont.body),
             .init(name: "bodyEmphasized", font: AppFont.bodyEmphasized),
             .init(name: "callout", font: AppFont.callout),

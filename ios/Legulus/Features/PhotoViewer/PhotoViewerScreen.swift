@@ -37,6 +37,9 @@ struct PhotoViewerScreen: View {
     /// After a tap: the photo alone on black.
     @State var immersive = false
     @State var infoShown = false
+    /// The info panel has come to rest: photo and panel are now one page
+    /// that scrolls as a whole (`PhotoInfoPage`).
+    @State var infoSettled = false
     @State var zoomed = false
     /// Finger travel of the running vertical swipe, negative height = up.
     @State var drag: CGSize = .zero
@@ -139,9 +142,10 @@ struct PhotoViewerScreen: View {
                 .opacity(backdropOpacity * (1 - dismissProgress(layout)))
 
             pager(layout)
-                .scaleEffect(dragScale(layout))
+                .scaleEffect(pagerScale(layout))
                 .offset(x: dragX, y: photoOffset(layout))
-                .opacity(isOpen ? 1 : 0)
+                .opacity(isOpen && !infoSettled ? 1 : 0)
+                .allowsHitTesting(!infoSettled)
 
             if let flight {
                 Image(uiImage: flight.image)
@@ -164,23 +168,54 @@ struct PhotoViewerScreen: View {
                     .accessibilityHidden(true)
             }
 
-            if isOpen, let item = currentItem, infoShown || drag.height < 0 {
-                PhotoInfoPanel(item: item, details: details[item.id]) { link in
-                    close(opening: link, layout: layout)
-                }
-                .frame(height: layout.panelHeight)
-                .clipShape(UnevenRoundedRectangle(
-                    topLeadingRadius: AppRadius.xl,
-                    topTrailingRadius: AppRadius.xl
-                ))
-                .offset(y: panelOffset(layout))
-                .accessibilityAddTraits(.isModal)
+            if isOpen, let item = currentItem {
+                infoLayer(item, layout: layout)
             }
         }
         .onAppear { open(layout) }
         .onChange(of: closeRequest) { _, request in
             if let request { close(opening: request.link, layout: layout) }
         }
+    }
+
+    /// The info panel: one scrolling page once at rest, otherwise the
+    /// top of the panel sliding in or out with the photo.
+    @ViewBuilder
+    private func infoLayer(_ item: PhotoStackItem, layout: PhotoViewerLayout) -> some View {
+        if infoSettled {
+            PhotoInfoPage(
+                image: currentImage,
+                photoRect: infoPhotoRect(layout) ?? layout.infoRegion,
+                regionHeight: layout.infoRegion.height,
+                panelMinHeight: layout.panelHeight,
+                panel: { infoPanel(item, layout: layout) },
+                onClose: closeInfo
+            )
+        } else if infoShown || drag.height < 0 {
+            // On its way in or out: the top of the panel, sliding
+            // with the photo.
+            infoPanel(item, layout: layout)
+                .frame(height: layout.panelHeight, alignment: .top)
+                .background(AppColor.surfaceGrouped)
+                .clipShape(UnevenRoundedRectangle(
+                    topLeadingRadius: AppRadius.xl,
+                    topTrailingRadius: AppRadius.xl
+                ))
+                .offset(y: panelOffset(layout))
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func infoPanel(_ item: PhotoStackItem, layout: PhotoViewerLayout) -> some View {
+        PhotoInfoPanel(item: item, details: details[item.id]) { link in
+            close(opening: link, layout: layout)
+        }
+    }
+
+    /// The best picture of the photo on screen so far.
+    var currentImage: UIImage? {
+        guard let item = currentItem else { return nil }
+        return pageImages[item.id] ?? presenter.images[item.id]
     }
 
     // MARK: - pager
@@ -291,7 +326,7 @@ extension PhotoViewerScreen {
         }
         let start = PhotoViewerGeometry.displayed(
             PhotoViewerGeometry.fitted(image.size, in: layout.bounds),
-            scale: dragScale(layout) * pinchScale,
+            scale: pagerScale(layout) * pinchScale,
             around: CGPoint(x: layout.bounds.midX, y: layout.bounds.midY),
             offset: CGSize(width: dragX, height: photoOffset(layout))
         )
@@ -300,6 +335,7 @@ extension PhotoViewerScreen {
         drag = .zero
         pinchScale = 1
         infoShown = false
+        infoSettled = false
         isOpen = false
         flight = Flight(image: image, rect: start, cornerRadius: 0)
         let target = presenter.frames[item.id]

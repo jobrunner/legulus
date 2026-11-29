@@ -5,24 +5,45 @@ import SwiftUI
 extension PhotoViewerScreen {
     func handleTap() {
         if infoShown {
-            withAnimation(animation(AppMotion.base)) { infoShown = false }
+            closeInfo()
         } else {
             immersive.toggle()
         }
     }
 
     func toggleInfo() {
-        withAnimation(animation(AppMotion.base)) { infoShown.toggle() }
+        if infoShown {
+            closeInfo()
+        } else {
+            openInfo(animation(AppMotion.base))
+        }
+    }
+
+    /// Photo up, panel in; once at rest both become one scrolling page.
+    func openInfo(_ anim: Animation?) {
+        withAnimation(anim) {
+            infoShown = true
+            drag = .zero
+        } completion: {
+            if infoShown { infoSettled = true }
+        }
+    }
+
+    func closeInfo() {
+        infoSettled = false
+        withAnimation(animation(AppMotion.base)) {
+            infoShown = false
+            drag = .zero
+        }
     }
 
     func handlePanEnded(_ translation: CGSize, _ velocity: CGPoint, layout: PhotoViewerLayout) {
         let anim = animation(AppMotion.spring)
         if infoShown {
-            withAnimation(anim) {
-                if translation.height > Threshold.closeInfo || velocity.y > Threshold.velocity {
-                    infoShown = false
-                }
-                drag = .zero
+            if translation.height > Threshold.closeInfo || velocity.y > Threshold.velocity {
+                closeInfo()
+            } else {
+                openInfo(anim)
             }
             return
         }
@@ -30,11 +51,10 @@ extension PhotoViewerScreen {
             close(opening: nil, layout: layout)
             return
         }
-        withAnimation(anim) {
-            if translation.height < -Threshold.openInfo || velocity.y < -Threshold.velocity {
-                infoShown = true
-            }
-            drag = .zero
+        if translation.height < -Threshold.openInfo || velocity.y < -Threshold.velocity {
+            openInfo(anim)
+        } else {
+            withAnimation(anim) { drag = .zero }
         }
     }
 
@@ -72,11 +92,38 @@ extension PhotoViewerScreen {
         return max(swipe, pinch)
     }
 
-    /// A photo swiped down shrinks to 70 % on its way out.
-    func dragScale(_ layout: PhotoViewerLayout) -> CGFloat {
-        guard !infoShown else { return 1 }
-        let swipe = PhotoViewerGeometry.dismissProgress(dragHeight: drag.height, screenHeight: layout.size.height)
-        return 1 - swipe * 0.3
+    /// How far the info panel is in, 0 … 1: following a swipe up (or a
+    /// swipe down while it is open), all the way after one panel height.
+    func infoProgress(_ layout: PhotoViewerLayout) -> CGFloat {
+        let distance = max(layout.panelHeight, 1)
+        if infoShown {
+            return 1 - min(max(drag.height, 0) / distance, 1)
+        }
+        return min(max(-drag.height, 0) / distance, 1)
+    }
+
+    /// The photo fitted into the area above the info panel; nil while no
+    /// picture of it is decoded.
+    func infoPhotoRect(_ layout: PhotoViewerLayout) -> CGRect? {
+        currentImage.map { PhotoViewerGeometry.fitted($0.size, in: layout.infoRegion) }
+    }
+
+    /// The pager's scale: shrinking to 70 % on a swipe down, and towards
+    /// the size above the info panel as the panel comes in.
+    func pagerScale(_ layout: PhotoViewerLayout) -> CGFloat {
+        let swipe = infoShown ? 0 : PhotoViewerGeometry.dismissProgress(
+            dragHeight: drag.height,
+            screenHeight: layout.size.height
+        )
+        var scale = 1 - swipe * 0.3
+        let progress = infoProgress(layout)
+        if progress > 0, let image = currentImage, let target = infoPhotoRect(layout) {
+            let full = PhotoViewerGeometry.fitted(image.size, in: layout.bounds)
+            if full.width > 0 {
+                scale *= 1 + (target.width / full.width - 1) * progress
+            }
+        }
+        return scale
     }
 
     /// Sideways travel follows the finger only while swiping down.
@@ -84,21 +131,18 @@ extension PhotoViewerScreen {
         !infoShown && drag.height > 0 ? drag.width : 0
     }
 
-    /// The photo's vertical position: shifted up while the panel is open,
-    /// following the finger during a swipe. Travel past the open panel is
-    /// damped.
+    /// The pager's vertical position: following a swipe down, or moving
+    /// the photo into the area above the info panel as the panel comes in.
     func photoOffset(_ layout: PhotoViewerLayout) -> CGFloat {
-        if infoShown {
-            let travel = drag.height < 0 ? drag.height * 0.2 : min(drag.height, layout.photoShift)
-            return -layout.photoShift + travel
+        if !infoShown, drag.height > 0 {
+            return drag.height
         }
-        return max(drag.height, -layout.photoShift)
+        let targetMidY = infoPhotoRect(layout)?.midY ?? layout.infoRegion.midY
+        return (targetMidY - layout.bounds.midY) * infoProgress(layout)
     }
 
-    /// The panel follows the photo: hidden below the screen when the
-    /// photo is in place, fully up when the photo is shifted.
+    /// The panel slides in from the bottom with the progress.
     func panelOffset(_ layout: PhotoViewerLayout) -> CGFloat {
-        let progress = min(max(-photoOffset(layout) / layout.photoShift, 0), 1)
-        return layout.size.height - layout.panelHeight * progress
+        layout.size.height - layout.panelHeight * infoProgress(layout)
     }
 }

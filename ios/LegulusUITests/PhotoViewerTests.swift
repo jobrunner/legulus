@@ -55,7 +55,14 @@ final class PhotoViewerTests: XCTestCase {
         let fileSection = app.staticTexts.matching(NSPredicate(format: "label ==[c] 'Datei'")).firstMatch
         XCTAssertTrue(fileSection.waitForExistence(timeout: 5), "Details erscheinen nicht")
         attachScreenshot(app, "viewer-info")
-        page.swipeDown()
+        // Foto und Details scrollen als eine Seite.
+        let before = fileSection.frame.minY
+        app.swipeUp()
+        XCTAssertLessThan(fileSection.frame.minY, before, "Die Detailseite scrollt nicht als Ganzes")
+        attachScreenshot(app, "viewer-info-scrolled")
+        // Über den Anfang hinaus nach unten ziehen schließt die Details.
+        app.swipeDown()
+        app.swipeDown()
         XCTAssertTrue(fileSection.waitForNonExistence(timeout: 5), "Details schließen nicht")
         page.swipeDown()
         XCTAssertTrue(app.textFields["Sample-Code"].waitForExistence(timeout: 5), "Viewer schließt nicht")
@@ -96,6 +103,18 @@ final class PhotoViewerTests: XCTestCase {
         // Am Ende auch nicht weiter vor.
         second.swipeLeft()
         XCTAssertTrue(app.images["Foto 2 von 2"].waitForExistence(timeout: 2))
+
+        // Den Filmstreifen nach rechts ziehen wählt wieder das erste Foto
+        // (der Streifen liegt unter dem Chip; für VoiceOver ist er
+        // ausgeblendet, daher über Koordinaten).
+        let stripY = chip.frame.maxY + 32
+        let stripStart = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: app.frame.midX, dy: stripY))
+        stripStart.press(forDuration: 0.05, thenDragTo: stripStart.withOffset(CGVector(dx: 120, dy: 0)))
+        let backToFirst = expectation(for: NSPredicate(format: "label == %@", firstChipLabel), evaluatedWith: chip)
+        wait(for: [backToFirst], timeout: 3)
+        first.swipeLeft()
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
 
         // Einfacher Tap blendet die Leisten und den Chip aus.
         second.tap()

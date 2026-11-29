@@ -56,9 +56,9 @@ struct PhotoViewerLayout {
         size.height * 0.55
     }
 
-    /// How far the photo moves up when the panel opens.
-    var photoShift: CGFloat {
-        size.height * 0.3
+    /// The area above the open info panel, where the photo sits then.
+    var infoRegion: CGRect {
+        CGRect(x: 0, y: 0, width: size.width, height: size.height - panelHeight)
     }
 
     /// A window frame (a thumbnail's) in stage coordinates.
