@@ -125,20 +125,24 @@ extension PhotoViewerScreen {
     }
 
     /// The photo with the info panel: pinned to the edges above the panel
-    /// (`PhotoViewerGeometry.pinned`); while the panel slides in, on its
-    /// way there from the fitted full-screen photo.
-    func infoPhotoRect(_ layout: PhotoViewerLayout) -> CGRect? {
+    /// with its middle kept in sight (`PhotoViewerGeometry.pinned`); while
+    /// the panel slides in, on its way there from the fitted full-screen
+    /// photo.
+    func infoPhoto(_ layout: PhotoViewerLayout) -> PhotoViewerGeometry.Pinned? {
         guard let image = currentImage else { return nil }
         let pinned = PhotoViewerGeometry.pinned(
             image.size,
             width: layout.size.width,
-            top: safeTop,
+            visibleTop: safeTop,
             panelTop: panelTop(layout)
         )
         let progress = infoSettled ? 1 : infoProgress(layout)
         guard progress < 1 else { return pinned }
         let fitted = PhotoViewerGeometry.fitted(image.size, in: layout.bounds)
-        return PhotoViewerGeometry.interpolate(fitted, pinned, progress)
+        return PhotoViewerGeometry.Pinned(
+            frame: PhotoViewerGeometry.interpolate(fitted, pinned.frame, progress),
+            image: PhotoViewerGeometry.interpolate(fitted, pinned.image, progress)
+        )
     }
 
     /// The pager shrinks to 70 % on a swipe down.

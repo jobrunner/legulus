@@ -154,13 +154,16 @@ struct PhotoViewerScreen: View {
 
             // With the info panel the photo is drawn here, pinned to the
             // edges and cropped to the room above the panel.
-            if isOpen, infoInvolved, let image = currentImage, let rect = infoPhotoRect(layout) {
+            if isOpen, infoInvolved, let image = currentImage, let photo = infoPhoto(layout) {
                 Image(uiImage: image)
                     .resizable()
-                    .scaledToFill()
-                    .frame(width: rect.width, height: rect.height)
-                    .clipped()
-                    .position(x: rect.midX, y: rect.midY)
+                    .frame(width: photo.image.width, height: photo.image.height)
+                    .position(x: photo.image.midX, y: photo.image.midY)
+                    .mask {
+                        Rectangle()
+                            .frame(width: photo.frame.width, height: photo.frame.height)
+                            .position(x: photo.frame.midX, y: photo.frame.midY)
+                    }
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -214,10 +217,6 @@ struct PhotoViewerScreen: View {
             infoPanel(item, layout: layout)
                 .frame(height: max(layout.size.height - panelTop(layout), 0), alignment: .top)
                 .background(AppColor.surfaceGrouped)
-                .clipShape(UnevenRoundedRectangle(
-                    topLeadingRadius: AppRadius.xl,
-                    topTrailingRadius: AppRadius.xl
-                ))
                 .offset(y: panelTop(layout))
                 .allowsHitTesting(false)
         }
@@ -341,7 +340,7 @@ extension PhotoViewerScreen {
             onClose(link)
             return
         }
-        let start = infoInvolved ? (infoPhotoRect(layout) ?? .zero) : PhotoViewerGeometry.displayed(
+        let start = infoInvolved ? (infoPhoto(layout)?.frame ?? .zero) : PhotoViewerGeometry.displayed(
             PhotoViewerGeometry.fitted(image.size, in: layout.bounds),
             scale: pagerScale(layout) * pinchScale,
             around: CGPoint(x: layout.bounds.midX, y: layout.bounds.midY),

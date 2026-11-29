@@ -41,29 +41,39 @@ final class PhotoViewerGeometryTests: XCTestCase {
 
     /// Hochformat 3:4 bei 400 pt Breite: natürlich 533 pt hoch.
     private let portrait = CGSize(width: 3000, height: 4000)
+    private let natural: CGFloat = 400 * 4 / 3
 
-    func testPinned_RoomEnough_FullWidthCentredInSpace() {
-        let rect = PhotoViewerGeometry.pinned(portrait, width: 400, top: 50, panelTop: 700)
-        XCTAssertEqual(rect.minX, 0)
-        XCTAssertEqual(rect.width, 400)
-        XCTAssertEqual(rect.height, 400 * 4 / 3, accuracy: 0.001)
-        XCTAssertEqual(rect.midY, 50 + 650 / 2, accuracy: 0.001)
+    func testPinned_RoomEnough_WholePhotoCentredBelowStatusBar() {
+        let photo = PhotoViewerGeometry.pinned(portrait, width: 400, visibleTop: 50, panelTop: 700)
+        XCTAssertEqual(photo.frame, photo.image)
+        XCTAssertEqual(photo.frame.width, 400)
+        XCTAssertEqual(photo.frame.height, natural, accuracy: 0.001)
+        XCTAssertEqual(photo.frame.midY, 50 + 650 / 2, accuracy: 0.001)
     }
 
-    func testPinned_PanelHigher_CropsTopAndBottom() {
-        let rect = PhotoViewerGeometry.pinned(portrait, width: 400, top: 50, panelTop: 400)
-        XCTAssertEqual(rect, CGRect(x: 0, y: 50, width: 400, height: 350))
+    func testPinned_LessRoom_MiddleStaysInTheVisiblePart() {
+        let photo = PhotoViewerGeometry.pinned(portrait, width: 400, visibleTop: 50, panelTop: 400)
+        // Mitte des Fotos = Mitte zwischen Statusleiste und Info.
+        XCTAssertEqual(photo.image.midY, 225, accuracy: 0.001)
+        XCTAssertEqual(photo.image.height, natural, accuracy: 0.001)
+        // Der Rahmen reicht bis unter die Notch, unten bis zur Info.
+        XCTAssertEqual(photo.frame.minY, 0)
+        XCTAssertEqual(photo.frame.maxY, 400, accuracy: 0.001)
     }
 
     func testPinned_BelowMinimum_MovesOutAtTheTop() {
-        // Mindesthöhe: 60 % der Breite = 240 pt.
-        let rect = PhotoViewerGeometry.pinned(portrait, width: 400, top: 50, panelTop: 200)
-        XCTAssertEqual(rect, CGRect(x: 0, y: -40, width: 400, height: 240))
+        // Mindesthöhe sichtbar: 60 % der Breite = 240 pt.
+        let atMinimum = PhotoViewerGeometry.pinned(portrait, width: 400, visibleTop: 50, panelTop: 290)
+        let further = PhotoViewerGeometry.pinned(portrait, width: 400, visibleTop: 50, panelTop: 190)
+        XCTAssertEqual(further.image.minY, atMinimum.image.minY - 100, accuracy: 0.001)
+        XCTAssertEqual(further.frame.maxY, 190, accuracy: 0.001)
+        XCTAssertEqual(further.frame.height, atMinimum.frame.height, accuracy: 0.001)
     }
 
     func testPinned_FlatPhotoNeverTallerThanItself() {
-        let rect = PhotoViewerGeometry.pinned(CGSize(width: 4000, height: 1000), width: 400, top: 50, panelTop: 700)
-        XCTAssertEqual(rect.height, 100, accuracy: 0.001)
+        let flat = CGSize(width: 4000, height: 1000)
+        let photo = PhotoViewerGeometry.pinned(flat, width: 400, visibleTop: 50, panelTop: 700)
+        XCTAssertEqual(photo.frame.height, 100, accuracy: 0.001)
     }
 
     func testInterpolate_Halfway() {

@@ -35,13 +35,10 @@ struct PhotoInfoPage<Panel: View>: View {
                     .onTapGesture(perform: onClose)
                     .accessibilityHidden(true)
 
+                // Square top edge: it meets the photo's lower edge flush.
                 panel
                     .frame(minHeight: panelMinHeight, alignment: .top)
                     .background(AppColor.surfaceGrouped)
-                    .clipShape(UnevenRoundedRectangle(
-                        topLeadingRadius: AppRadius.xl,
-                        topTrailingRadius: AppRadius.xl
-                    ))
             }
         }
         .scrollIndicators(.hidden)

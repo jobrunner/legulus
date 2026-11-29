@@ -30,24 +30,44 @@ enum PhotoViewerGeometry {
         )
     }
 
+    /// The photo above the info panel: `frame` is the part on screen,
+    /// `image` where the whole photo is drawn (clipped to `frame`).
+    struct Pinned: Equatable {
+        let frame: CGRect
+        let image: CGRect
+    }
+
     /// The photo above the info panel, pinned to both screen edges as in
-    /// Apple Photos: full `width`, at most as tall as the photo is at that
-    /// width, between `top` and `panelTop`. While the panel rises the
-    /// frame loses height (the photo, filled in, is cropped top and
-    /// bottom) down to a minimum of 60 % of the width; beyond that it
-    /// keeps that height and moves up and out with the panel.
-    static func pinned(_ imageSize: CGSize, width: CGFloat, top: CGFloat, panelTop: CGFloat) -> CGRect {
+    /// Apple Photos: full `width`, at its natural height for that width.
+    ///
+    /// While it fits between `visibleTop` (below the status bar) and
+    /// `panelTop` it is shown whole, centred there. With less room its
+    /// middle stays in the middle of that visible part: the top may reach
+    /// under the notch, the bottom goes behind the panel, so the middle
+    /// stays in sight as long as possible. Once the visible part is down
+    /// to 60 % of the width, the photo keeps that crop and moves up and
+    /// out with the panel.
+    static func pinned(_ imageSize: CGSize, width: CGFloat, visibleTop: CGFloat, panelTop: CGFloat) -> Pinned {
         guard imageSize.width > 0, imageSize.height > 0, width > 0 else {
-            return CGRect(x: 0, y: top, width: width, height: max(panelTop - top, 0))
+            let rect = CGRect(x: 0, y: visibleTop, width: width, height: max(panelTop - visibleTop, 0))
+            return Pinned(frame: rect, image: rect)
         }
         let natural = width * imageSize.height / imageSize.width
         let minimum = min(natural, width * 0.6)
-        let space = panelTop - top
-        if space < minimum {
-            return CGRect(x: 0, y: panelTop - minimum, width: width, height: minimum)
+        let space = panelTop - visibleTop
+        if space >= natural {
+            let rect = CGRect(x: 0, y: visibleTop + (space - natural) / 2, width: width, height: natural)
+            return Pinned(frame: rect, image: rect)
         }
-        let height = min(natural, space)
-        return CGRect(x: 0, y: top + (space - height) / 2, width: width, height: height)
+        // Below the minimum the crop at the minimum moves up with the panel.
+        let shift = max(minimum - space, 0)
+        let croppedSpace = max(space, minimum)
+        let imageTop = visibleTop + croppedSpace / 2 - natural / 2 - shift
+        let frameTop = max(imageTop, -shift)
+        return Pinned(
+            frame: CGRect(x: 0, y: frameTop, width: width, height: panelTop - frameTop),
+            image: CGRect(x: 0, y: imageTop, width: width, height: natural)
+        )
     }
 
     /// A rect `fraction` of the way from `start` to `end`.
