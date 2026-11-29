@@ -30,6 +30,36 @@ enum PhotoViewerGeometry {
         )
     }
 
+    /// The photo above the info panel, pinned to both screen edges as in
+    /// Apple Photos: full `width`, at most as tall as the photo is at that
+    /// width, between `top` and `panelTop`. While the panel rises the
+    /// frame loses height (the photo, filled in, is cropped top and
+    /// bottom) down to a minimum of 60 % of the width; beyond that it
+    /// keeps that height and moves up and out with the panel.
+    static func pinned(_ imageSize: CGSize, width: CGFloat, top: CGFloat, panelTop: CGFloat) -> CGRect {
+        guard imageSize.width > 0, imageSize.height > 0, width > 0 else {
+            return CGRect(x: 0, y: top, width: width, height: max(panelTop - top, 0))
+        }
+        let natural = width * imageSize.height / imageSize.width
+        let minimum = min(natural, width * 0.6)
+        let space = panelTop - top
+        if space < minimum {
+            return CGRect(x: 0, y: panelTop - minimum, width: width, height: minimum)
+        }
+        let height = min(natural, space)
+        return CGRect(x: 0, y: top + (space - height) / 2, width: width, height: height)
+    }
+
+    /// A rect `fraction` of the way from `start` to `end`.
+    static func interpolate(_ start: CGRect, _ end: CGRect, _ fraction: CGFloat) -> CGRect {
+        CGRect(
+            x: start.minX + (end.minX - start.minX) * fraction,
+            y: start.minY + (end.minY - start.minY) * fraction,
+            width: start.width + (end.width - start.width) * fraction,
+            height: start.height + (end.height - start.height) * fraction
+        )
+    }
+
     /// How far a swipe down has gone towards closing, 0 … 1: half the
     /// screen height is all the way.
     static func dismissProgress(dragHeight: CGFloat, screenHeight: CGFloat) -> CGFloat {
@@ -56,9 +86,9 @@ struct PhotoViewerLayout {
         size.height * 0.55
     }
 
-    /// The area above the open info panel, where the photo sits then.
-    var infoRegion: CGRect {
-        CGRect(x: 0, y: 0, width: size.width, height: size.height - panelHeight)
+    /// Top of the info panel when it has just come to rest.
+    var infoPanelTop: CGFloat {
+        size.height - panelHeight
     }
 
     /// A window frame (a thumbnail's) in stage coordinates.

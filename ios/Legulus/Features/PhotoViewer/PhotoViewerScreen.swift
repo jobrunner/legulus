@@ -40,6 +40,10 @@ struct PhotoViewerScreen: View {
     /// The info panel has come to rest: photo and panel are now one page
     /// that scrolls as a whole (`PhotoInfoPage`).
     @State var infoSettled = false
+    /// Scroll offset of the settled info page, positive = panel up.
+    @State var infoScroll: CGFloat = 0
+    /// Top safe-area inset: the photo above the info panel starts below it.
+    @State var safeTop: CGFloat = 0
     @State var zoomed = false
     /// Finger travel of the running vertical swipe, negative height = up.
     @State var drag: CGSize = .zero
@@ -117,6 +121,7 @@ struct PhotoViewerScreen: View {
                 .transition(.opacity)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
         .statusBarHidden(immersive || !barsShown)
         .animation(animation(AppMotion.fast), value: immersive)
         .animation(animation(AppMotion.fast), value: infoShown)
@@ -144,8 +149,21 @@ struct PhotoViewerScreen: View {
             pager(layout)
                 .scaleEffect(pagerScale(layout))
                 .offset(x: dragX, y: photoOffset(layout))
-                .opacity(isOpen && !infoSettled ? 1 : 0)
+                .opacity(isOpen && !infoInvolved ? 1 : 0)
                 .allowsHitTesting(!infoSettled)
+
+            // With the info panel the photo is drawn here, pinned to the
+            // edges and cropped to the room above the panel.
+            if isOpen, infoInvolved, let image = currentImage, let rect = infoPhotoRect(layout) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: rect.width, height: rect.height)
+                    .clipped()
+                    .position(x: rect.midX, y: rect.midY)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
 
             if let flight {
                 Image(uiImage: flight.image)
@@ -184,24 +202,23 @@ struct PhotoViewerScreen: View {
     private func infoLayer(_ item: PhotoStackItem, layout: PhotoViewerLayout) -> some View {
         if infoSettled {
             PhotoInfoPage(
-                image: currentImage,
-                photoRect: infoPhotoRect(layout) ?? layout.infoRegion,
-                regionHeight: layout.infoRegion.height,
+                spacerHeight: layout.infoPanelTop,
                 panelMinHeight: layout.panelHeight,
                 panel: { infoPanel(item, layout: layout) },
+                onScroll: { infoScroll = $0 },
                 onClose: closeInfo
             )
-        } else if infoShown || drag.height < 0 {
-            // On its way in or out: the top of the panel, sliding
-            // with the photo.
+        } else if infoInvolved {
+            // On its way in or out: the panel from its top edge down to the
+            // bottom of the screen, as the settled page shows it.
             infoPanel(item, layout: layout)
-                .frame(height: layout.panelHeight, alignment: .top)
+                .frame(height: max(layout.size.height - panelTop(layout), 0), alignment: .top)
                 .background(AppColor.surfaceGrouped)
                 .clipShape(UnevenRoundedRectangle(
                     topLeadingRadius: AppRadius.xl,
                     topTrailingRadius: AppRadius.xl
                 ))
-                .offset(y: panelOffset(layout))
+                .offset(y: panelTop(layout))
                 .allowsHitTesting(false)
         }
     }
@@ -324,7 +341,7 @@ extension PhotoViewerScreen {
             onClose(link)
             return
         }
-        let start = PhotoViewerGeometry.displayed(
+        let start = infoInvolved ? (infoPhotoRect(layout) ?? .zero) : PhotoViewerGeometry.displayed(
             PhotoViewerGeometry.fitted(image.size, in: layout.bounds),
             scale: pagerScale(layout) * pinchScale,
             around: CGPoint(x: layout.bounds.midX, y: layout.bounds.midY),
