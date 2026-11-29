@@ -14,6 +14,8 @@ struct PhotoInfoPage<Panel: View>: View {
     let spacerHeight: CGFloat
     /// Height the panel fills at least (down to the bottom of the screen).
     let panelMinHeight: CGFloat
+    /// Room below the panel's content for the toolbar floating over it.
+    let bottomInset: CGFloat
     @ViewBuilder let panel: Panel
     /// Scroll offset, positive = panel moved up.
     let onScroll: (CGFloat) -> Void
@@ -37,6 +39,7 @@ struct PhotoInfoPage<Panel: View>: View {
 
                 // Square top edge: it meets the photo's lower edge flush.
                 panel
+                    .padding(.bottom, bottomInset)
                     .frame(minHeight: panelMinHeight, alignment: .top)
                     .background(AppColor.surfaceGrouped)
             }

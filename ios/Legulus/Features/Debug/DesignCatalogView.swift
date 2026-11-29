@@ -379,7 +379,7 @@
         }
 
         private var items: [(String, AppShadow)] {
-            [("card", .card), ("elevated", .elevated)]
+            [("card", .card), ("elevated", .elevated), ("floating", .floating)]
         }
     }
 

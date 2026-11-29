@@ -38,9 +38,6 @@
     "Aufnahme" : {
 
     },
-    "ausgeblendet" : {
-
-    },
     "Belichtung" : {
 
     },
@@ -141,9 +138,6 @@
           }
         }
       }
-    },
-    "eingeblendet" : {
-
     },
     "Erlaube den Zugriff in den Einstellungen, um Belegfotos aufzunehmen." : {
       "extractionState" : "manual",

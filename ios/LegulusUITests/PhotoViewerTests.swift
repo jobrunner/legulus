@@ -60,10 +60,14 @@ final class PhotoViewerTests: XCTestCase {
         app.swipeUp()
         XCTAssertLessThan(fileSection.frame.minY, before, "Die Detailseite scrollt nicht als Ganzes")
         attachScreenshot(app, "viewer-info-scrolled")
-        // Über den Anfang hinaus nach unten ziehen schließt die Details.
-        app.swipeDown()
-        app.swipeDown()
+        // Die Werkzeugleiste bleibt bei den Details sichtbar, „Details“
+        // ist ausgewählt und schließt sie wieder.
+        let details = app.buttons["Details"]
+        XCTAssertTrue(details.exists, "Werkzeugleiste fehlt bei den Details")
+        XCTAssertTrue(details.isSelected, "„Details“ zeigt sich nicht als ausgewählt")
+        details.tap()
         XCTAssertTrue(fileSection.waitForNonExistence(timeout: 5), "Details schließen nicht")
+        XCTAssertFalse(details.isSelected)
         page.swipeDown()
         XCTAssertTrue(app.textFields["Sample-Code"].waitForExistence(timeout: 5), "Viewer schließt nicht")
     }

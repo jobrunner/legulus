@@ -17,6 +17,10 @@ extension AppShadow {
     /// Larger lift for floating overlays — popovers, attention-
     /// drawing badges, anything that must clearly sit above content.
     static let elevated = AppShadow(color: .black.opacity(0.16), radius: 8, x: 0, y: 4)
+    /// Wide, faint lift for controls floating over content, e.g. the
+    /// photo viewer's toolbar pills: barely darker than the content, but
+    /// clearly lifted off it.
+    static let floating = AppShadow(color: .black.opacity(0.08), radius: 16, x: 0, y: 6)
 }
 
 extension View {

@@ -25,6 +25,8 @@ struct PhotoViewerScreen: View {
 
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(\.displayScale) private var displayScale
+    /// Room below the info panel's content for the toolbar pills.
+    @ScaledMetric(relativeTo: .title2) private var toolbarClearance: CGFloat = 96
 
     /// The photos; shrinks when one is deleted here.
     @State var stack: PhotoStack
@@ -111,7 +113,7 @@ struct PhotoViewerScreen: View {
                     currentID: $currentID,
                     takenAt: details[item.id]?.capturedAt ?? item.photo.createdAt,
                     showsTitle: !infoShown,
-                    showsBottom: !infoShown,
+                    showsStrip: !infoInvolved,
                     link: drag == .zero ? stack.overlayLink(for: item) : nil,
                     infoShown: infoShown,
                     onClose: { closeRequest = CloseRequest(link: $0) },
@@ -207,6 +209,7 @@ struct PhotoViewerScreen: View {
             PhotoInfoPage(
                 spacerHeight: layout.infoPanelTop,
                 panelMinHeight: layout.panelHeight,
+                bottomInset: toolbarClearance,
                 panel: { infoPanel(item, layout: layout) },
                 onScroll: { infoScroll = $0 },
                 onClose: closeInfo
