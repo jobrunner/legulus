@@ -201,9 +201,28 @@ extension PhotoViewerScreen {
         !infoShown && drag.height > 0 ? drag.height : 0
     }
 
-    /// The photo on screen fitted into the whole screen, in both looks:
-    /// a tap only changes the backdrop, never the photo.
+    /// The room the photo is fitted into, the same in both looks (a tap
+    /// only changes the backdrop, never the photo): from below the status
+    /// bar to just above the filmstrip. A 3:4 photo fills the width; a
+    /// taller one keeps clear of the filmstrip with narrow side margins.
+    func photoRegion(_ layout: PhotoViewerLayout) -> CGRect {
+        let bottom = safeBottom + toolbarHeight + PhotoViewerMetrics.stripToToolbar + filmstripHeight
+            + PhotoViewerMetrics.photoToStrip
+        return CGRect(
+            x: 0,
+            y: safeTop,
+            width: layout.size.width,
+            height: max(layout.size.height - safeTop - bottom, 1)
+        )
+    }
+
+    /// The photo on screen fitted into `photoRegion`.
     func fittedPhoto(_ image: UIImage, _ layout: PhotoViewerLayout) -> CGRect {
-        PhotoViewerGeometry.fitted(image.size, in: layout.bounds)
+        PhotoViewerGeometry.fitted(image.size, in: photoRegion(layout))
+    }
+
+    func fitInsets(_ layout: PhotoViewerLayout) -> UIEdgeInsets {
+        let region = photoRegion(layout)
+        return UIEdgeInsets(top: region.minY, left: 0, bottom: layout.size.height - region.maxY, right: 0)
     }
 }

@@ -9,6 +9,8 @@ struct PhotoViewerPage: View {
     let item: PhotoStackItem
     let placeholder: UIImage?
     let maxPixel: CGFloat
+    /// The photo is fitted into the page less these insets.
+    let fitInsets: UIEdgeInsets
     /// The owner this photo leads to (`PhotoStack.overlayLink`).
     let link: PhotoContextLink?
     /// The link is wanted now (bars up, nothing moving).
@@ -30,6 +32,7 @@ struct PhotoViewerPage: View {
         ZStack {
             ZoomablePhotoView(
                 image: image ?? placeholder,
+                fitInsets: fitInsets,
                 onZoomChange: onZoomChange,
                 onSingleTap: onSingleTap,
                 onVerticalPan: onVerticalPan,
@@ -64,7 +67,10 @@ struct PhotoViewerPage: View {
     private var linkButton: some View {
         if let link, let size = (image ?? placeholder)?.size {
             GeometryReader { geo in
-                let rect = PhotoViewerGeometry.fitted(size, in: CGRect(origin: .zero, size: geo.size))
+                let rect = PhotoViewerGeometry.fitted(
+                    size,
+                    in: CGRect(origin: .zero, size: geo.size).inset(by: fitInsets)
+                )
                 if showsLink {
                     PhotoContextLinkButton(link: link) { onLink(link) }
                         .padding(AppSpacing.md)

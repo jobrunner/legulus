@@ -21,6 +21,10 @@ import UIKit
 ///   closes the viewer (`onPinchClose`), as a swipe down does.
 struct ZoomablePhotoView: UIViewRepresentable {
     let image: UIImage?
+    /// Room the fitted photo keeps clear of at the edges (status bar,
+    /// filmstrip and toolbar); a change animates the photo to its new
+    /// size.
+    var fitInsets: UIEdgeInsets = .zero
     /// Called when the zoom crosses the unzoomed state, true = zoomed.
     var onZoomChange: (Bool) -> Void = { _ in }
     var onSingleTap: () -> Void = {}
@@ -46,6 +50,7 @@ struct ZoomablePhotoView: UIViewRepresentable {
         if view.image !== image {
             view.image = image
         }
+        view.fitInsets = fitInsets
     }
 }
 
@@ -65,6 +70,13 @@ final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
             setZoomScale(minimumZoomScale, animated: false)
             needsFit = true
             setNeedsLayout()
+        }
+    }
+
+    var fitInsets: UIEdgeInsets = .zero {
+        didSet {
+            guard fitInsets != oldValue else { return }
+            refit(animated: window != nil)
         }
     }
 
@@ -222,19 +234,56 @@ final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
 
     // MARK: - layout
 
-    /// The image's size fitted into the bounds, keeping its aspect.
+    /// Fits the photo to new insets; unzoomed only, zoomed it follows
+    /// when the zoom returns.
+    private func refit(animated: Bool) {
+        needsFit = true
+        guard zoomScale <= minimumZoomScale + 0.01 else { return }
+        let apply = {
+            self.setNeedsLayout()
+            self.layoutIfNeeded()
+        }
+        if animated, !UIAccessibility.isReduceMotionEnabled {
+            UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseInOut], animations: apply)
+        } else {
+            apply()
+        }
+    }
+
+    /// The room for the fitted photo: the view's size less the insets.
+    /// Not `bounds` itself: in a scroll view its origin is the scroll
+    /// offset, which `centerContent` sets from this very area.
+    private var fitArea: CGRect {
+        CGRect(origin: .zero, size: bounds.size).inset(by: fitInsets)
+    }
+
+    /// The image's size fitted into the fit area, keeping its aspect.
     private func fittedSize() -> CGSize {
+        let area = fitArea
         guard let image, image.size.width > 0, image.size.height > 0,
-              bounds.width > 0, bounds.height > 0
-        else { return bounds.size }
-        let scale = min(bounds.width / image.size.width, bounds.height / image.size.height)
+              area.width > 0, area.height > 0
+        else { return area.size }
+        let scale = min(area.width / image.size.width, area.height / image.size.height)
         return CGSize(width: image.size.width * scale, height: image.size.height * scale)
     }
 
-    /// Centres the image while it is smaller than the bounds.
+    /// Centres the image in the fit area while it fits there, in the
+    /// bounds while it is larger than the area but smaller than the
+    /// bounds.
     private func centerContent() {
+        let area = fitArea
         let horizontal = max(0, (bounds.width - contentSize.width) / 2)
-        let vertical = max(0, (bounds.height - contentSize.height) / 2)
-        contentInset = UIEdgeInsets(top: vertical, left: horizontal, bottom: vertical, right: horizontal)
+        let top: CGFloat = if contentSize.height <= area.height {
+            area.minY + (area.height - contentSize.height) / 2
+        } else {
+            max(0, (bounds.height - contentSize.height) / 2)
+        }
+        let bottom = max(0, bounds.height - top - contentSize.height)
+        contentInset = UIEdgeInsets(top: top, left: horizontal, bottom: bottom, right: horizontal)
+        // A change of insets leaves the offset alone; unzoomed the photo
+        // has to sit exactly in its place.
+        if zoomScale <= minimumZoomScale + 0.01 {
+            contentOffset = CGPoint(x: -horizontal, y: -top)
+        }
     }
 }

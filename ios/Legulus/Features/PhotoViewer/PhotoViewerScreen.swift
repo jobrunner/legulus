@@ -27,6 +27,8 @@ struct PhotoViewerScreen: View {
     @Environment(\.displayScale) private var displayScale
     /// Room below the info panel's content for the toolbar pills.
     @ScaledMetric(relativeTo: .title2) private var toolbarClearance: CGFloat = 96
+    @ScaledMetric(relativeTo: .title2) var toolbarHeight = PhotoViewerMetrics.toolbarHeight
+    @ScaledMetric(relativeTo: .body) var filmstripHeight = PhotoViewerMetrics.filmstripHeight
 
     /// The photos; shrinks when one is deleted here.
     @State var stack: PhotoStack
@@ -277,6 +279,7 @@ struct PhotoViewerScreen: View {
             item: item,
             placeholder: presenter.images[item.id],
             maxPixel: min(max(layout.size.width, layout.size.height) * displayScale * 2, 3072),
+            fitInsets: fitInsets(layout),
             link: stack.overlayLink(for: item),
             showsLink: showsLink,
             onLink: { closeRequest = CloseRequest(link: $0) },
