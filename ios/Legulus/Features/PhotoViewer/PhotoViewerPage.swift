@@ -7,6 +7,7 @@ struct PhotoViewerPage: View {
     let item: PhotoStackItem
     let placeholder: UIImage?
     let maxPixel: CGFloat
+    let fitInsets: UIEdgeInsets
     var onLoaded: (UIImage) -> Void
     var onZoomChange: (Bool) -> Void
     var onSingleTap: () -> Void
@@ -22,6 +23,7 @@ struct PhotoViewerPage: View {
         ZStack {
             ZoomablePhotoView(
                 image: image ?? placeholder,
+                fitInsets: fitInsets,
                 onZoomChange: onZoomChange,
                 onSingleTap: onSingleTap,
                 onVerticalPan: onVerticalPan,

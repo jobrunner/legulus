@@ -30,11 +30,11 @@ struct PhotoViewerChrome: View {
 
     /// Back button and toolbar buttons: a little larger than the minimum
     /// tap target, like the system's floating bar buttons.
-    @ScaledMetric(relativeTo: .title3) private var barButtonSize: CGFloat = 48
+    @ScaledMetric(relativeTo: .title3) private var barButtonSize = PhotoViewerMetrics.backButton
     /// Height of the toolbar pills, and width of the round ones.
-    @ScaledMetric(relativeTo: .title2) private var toolbarButtonSize: CGFloat = 58
+    @ScaledMetric(relativeTo: .title2) private var toolbarButtonSize = PhotoViewerMetrics.toolbarHeight
     /// Width of one symbol inside the middle pill.
-    @ScaledMetric(relativeTo: .title2) private var pillSlotWidth: CGFloat = 66
+    @ScaledMetric(relativeTo: .title2) private var pillSlotWidth = PhotoViewerMetrics.pillSlotWidth
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -88,9 +88,9 @@ struct PhotoViewerChrome: View {
     // MARK: - bottom
 
     private var bottomBar: some View {
-        VStack(spacing: AppSpacing.xl) {
+        VStack(spacing: PhotoViewerMetrics.stripToToolbar) {
             if showsStrip {
-                VStack(spacing: AppSpacing.sm) {
+                VStack(spacing: PhotoViewerMetrics.chipToStrip) {
                     if let link {
                         PhotoContextChip(link: link) { onClose(link) }
                     }
@@ -160,14 +160,29 @@ struct PhotoViewerChrome: View {
 }
 
 private extension View {
-    /// A floating toolbar pill: material capsule with a fine light edge
+    /// A floating toolbar pill: light grey capsule with a fine light edge
     /// and a wide, faint shadow; a firmer outline with Increase Contrast.
     func pillStyle(contrast: ColorSchemeContrast) -> some View {
-        background(.regularMaterial, in: Capsule())
+        background(AppColor.surfaceSecondary, in: Capsule())
             .overlay {
                 Capsule()
                     .strokeBorder(contrast == .increased ? AppColor.outlineSubtle : AppColor.surface.opacity(0.7))
             }
             .appShadow(.floating)
     }
+}
+
+/// Sizes of the viewer's bars (at default text size; they scale with
+/// Dynamic Type where used). In one place because the viewer fits the
+/// photo into the room between the bars.
+enum PhotoViewerMetrics {
+    static let backButton: CGFloat = 48
+    static let toolbarHeight: CGFloat = 58
+    static let pillSlotWidth: CGFloat = 66
+    static let filmstripHeight: CGFloat = 40
+    static let chipHeight: CGFloat = 44
+    static let stripToToolbar = AppSpacing.md
+    static let chipToStrip = AppSpacing.sm
+    /// Gap between the photo and the bars above and below it.
+    static let photoToBars = AppSpacing.sm
 }

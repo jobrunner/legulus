@@ -23,7 +23,7 @@ struct PhotoFilmstrip: View {
     @Binding var currentID: String?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .body) private var height: CGFloat = 40
+    @ScaledMetric(relativeTo: .body) private var height = PhotoViewerMetrics.filmstripHeight
     @State private var stripID: String?
     @State private var userScrolling = false
     /// At rest: the current photo is wide and set apart.

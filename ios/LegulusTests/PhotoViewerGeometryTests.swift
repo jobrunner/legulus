@@ -43,12 +43,12 @@ final class PhotoViewerGeometryTests: XCTestCase {
     private let portrait = CGSize(width: 3000, height: 4000)
     private let natural: CGFloat = 400 * 4 / 3
 
-    func testPinned_RoomEnough_WholePhotoCentredBelowStatusBar() {
+    func testPinned_RoomEnough_WholePhotoSitsOnThePanel() {
         let photo = PhotoViewerGeometry.pinned(portrait, width: 400, visibleTop: 50, panelTop: 700)
         XCTAssertEqual(photo.frame, photo.image)
         XCTAssertEqual(photo.frame.width, 400)
         XCTAssertEqual(photo.frame.height, natural, accuracy: 0.001)
-        XCTAssertEqual(photo.frame.midY, 50 + 650 / 2, accuracy: 0.001)
+        XCTAssertEqual(photo.frame.maxY, 700, accuracy: 0.001)
     }
 
     func testPinned_LessRoom_MiddleStaysInTheVisiblePart() {

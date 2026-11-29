@@ -27,6 +27,9 @@ struct PhotoViewerScreen: View {
     @Environment(\.displayScale) private var displayScale
     /// Room below the info panel's content for the toolbar pills.
     @ScaledMetric(relativeTo: .title2) private var toolbarClearance: CGFloat = 96
+    @ScaledMetric(relativeTo: .title3) var backButtonSize = PhotoViewerMetrics.backButton
+    @ScaledMetric(relativeTo: .title2) var toolbarHeight = PhotoViewerMetrics.toolbarHeight
+    @ScaledMetric(relativeTo: .body) var filmstripHeight = PhotoViewerMetrics.filmstripHeight
 
     /// The photos; shrinks when one is deleted here.
     @State var stack: PhotoStack
@@ -46,6 +49,10 @@ struct PhotoViewerScreen: View {
     @State var infoScroll: CGFloat = 0
     /// Top safe-area inset: the photo above the info panel starts below it.
     @State var safeTop: CGFloat = 0
+    @State var safeBottom: CGFloat = 0
+    /// The info panel animates in from the button or out again: its
+    /// layers stay until the animation has finished.
+    @State var infoAnimating = false
     @State var zoomed = false
     /// Finger travel of the running vertical swipe, negative height = up.
     @State var drag: CGSize = .zero
@@ -120,10 +127,15 @@ struct PhotoViewerScreen: View {
                     onToggleInfo: toggleInfo,
                     onDelete: { confirmingDelete = true }
                 )
+                // The filmstrip leaves quickly as soon as the info moves.
+                .animation(animation(AppMotion.fast), value: infoInvolved)
                 .transition(.opacity)
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { safeTop = $0 }
+        .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { insets in
+            safeTop = insets.top
+            safeBottom = insets.bottom
+        }
         .statusBarHidden(immersive || !barsShown)
         .animation(animation(AppMotion.fast), value: immersive)
         .animation(animation(AppMotion.fast), value: infoShown)
@@ -221,6 +233,9 @@ struct PhotoViewerScreen: View {
                 .frame(height: max(layout.size.height - panelTop(layout), 0), alignment: .top)
                 .background(AppColor.surfaceGrouped)
                 .offset(y: panelTop(layout))
+                // Attached under the photo from the first move; fades in
+                // over the first stretch so it does not pop up.
+                .opacity(min(infoProgress(layout) * 4, 1))
                 .allowsHitTesting(false)
         }
     }
@@ -261,6 +276,7 @@ struct PhotoViewerScreen: View {
             item: item,
             placeholder: presenter.images[item.id],
             maxPixel: min(max(layout.size.width, layout.size.height) * displayScale * 2, 3072),
+            fitInsets: fitInsets(layout),
             onLoaded: { pageImages[item.id] = $0 },
             onZoomChange: { zoomed = $0 },
             onSingleTap: handleTap,
@@ -298,96 +314,5 @@ struct PhotoViewerScreen: View {
             PhotoDetails.read(relativePath: path)
         }.value
         details[item.id] = read
-    }
-}
-
-// MARK: - opening and closing
-
-extension PhotoViewerScreen {
-    /// The thumbnail's picture flies from its frame to full screen, the
-    /// backdrop and the bars fade in alongside. Without a visible
-    /// thumbnail (or with Reduce Motion) the viewer just appears.
-    func open(_ layout: PhotoViewerLayout) {
-        guard let item = currentItem,
-              let image = presenter.images[item.id],
-              let source = presenter.frames[item.id].map(layout.local),
-              layout.bounds.intersects(source),
-              let anim = animation(AppMotion.photoZoom)
-        else {
-            backdropOpacity = 1
-            barsShown = true
-            isOpen = true
-            return
-        }
-        flight = Flight(image: image, rect: source, cornerRadius: presenter.cornerRadii[item.id] ?? 0)
-        withAnimation(anim) {
-            flight?.rect = PhotoViewerGeometry.fitted(image.size, in: layout.bounds)
-            flight?.cornerRadius = 0
-            backdropOpacity = 1
-            barsShown = true
-        } completion: {
-            isOpen = true
-            flight = nil
-        }
-    }
-
-    /// The photo on screen flies back into its thumbnail, from where it
-    /// is right now (moved, shrunk, shifted up by the info panel), and
-    /// takes on the thumbnail's corner radius on the way. If the
-    /// thumbnail is out of sight the photo shrinks and fades in place.
-    func close(opening link: PhotoContextLink?, layout: PhotoViewerLayout) {
-        guard isOpen, let item = currentItem,
-              let image = pageImages[item.id] ?? presenter.images[item.id],
-              let anim = animation(AppMotion.photoZoom)
-        else {
-            onClose(link)
-            return
-        }
-        let start = infoInvolved ? (infoPhoto(layout)?.frame ?? .zero) : PhotoViewerGeometry.displayed(
-            PhotoViewerGeometry.fitted(image.size, in: layout.bounds),
-            scale: pagerScale(layout) * pinchScale,
-            around: CGPoint(x: layout.bounds.midX, y: layout.bounds.midY),
-            offset: CGSize(width: dragX, height: photoOffset(layout))
-        )
-        // Freeze what is on screen, then animate from there.
-        backdropOpacity *= 1 - dismissProgress(layout)
-        drag = .zero
-        pinchScale = 1
-        infoShown = false
-        infoSettled = false
-        isOpen = false
-        flight = Flight(image: image, rect: start, cornerRadius: 0)
-        let target = presenter.frames[item.id]
-            .map(layout.local)
-            .flatMap { layout.bounds.intersects($0) ? $0 : nil }
-        withAnimation(anim) {
-            if let target {
-                flight?.rect = target
-                flight?.cornerRadius = presenter.cornerRadii[item.id] ?? 0
-            } else {
-                flight?.rect = start.insetBy(dx: start.width * 0.2, dy: start.height * 0.2)
-                flight?.opacity = 0
-            }
-            backdropOpacity = 0
-            barsShown = false
-        } completion: {
-            onClose(link)
-        }
-    }
-
-    /// Deletes the photo on screen (asked before) and shows the next one,
-    /// or the previous one at the end; the last photo closes the viewer.
-    func deleteCurrent() {
-        guard let item = currentItem, let index = stack.items.firstIndex(of: item), onDelete(item) else { return }
-        let rest = stack.removing(item.id)
-        guard !rest.items.isEmpty else {
-            onClose(nil)
-            return
-        }
-        let next = rest.items[min(index, rest.items.count - 1)].id
-        withAnimation(animation(AppMotion.base)) {
-            stack = rest
-            currentID = next
-        }
     }
 }

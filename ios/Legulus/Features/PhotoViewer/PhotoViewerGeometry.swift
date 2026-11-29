@@ -41,7 +41,7 @@ enum PhotoViewerGeometry {
     /// Apple Photos: full `width`, at its natural height for that width.
     ///
     /// While it fits between `visibleTop` (below the status bar) and
-    /// `panelTop` it is shown whole, centred there. With less room its
+    /// `panelTop` it is shown whole, sitting right on the panel. With less room its
     /// middle stays in the middle of that visible part: the top may reach
     /// under the notch, the bottom goes behind the panel, so the middle
     /// stays in sight as long as possible. Once the visible part is down
@@ -56,7 +56,7 @@ enum PhotoViewerGeometry {
         let minimum = min(natural, width * 0.6)
         let space = panelTop - visibleTop
         if space >= natural {
-            let rect = CGRect(x: 0, y: visibleTop + (space - natural) / 2, width: width, height: natural)
+            let rect = CGRect(x: 0, y: panelTop - natural, width: width, height: natural)
             return Pinned(frame: rect, image: rect)
         }
         // Below the minimum the crop at the minimum moves up with the panel.

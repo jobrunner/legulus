@@ -15,20 +15,31 @@ extension PhotoViewerScreen {
         if infoShown {
             closeInfo()
         } else {
-            openInfo(animation(AppMotion.base))
+            openInfo(animation(AppMotion.slow))
         }
     }
 
     /// Photo up, panel in; once at rest both become one scrolling page.
+    /// From the button the info layers first appear in their starting
+    /// position (same picture as the pager), then animate up.
     func openInfo(_ anim: Animation?) {
-        withAnimation(anim) {
-            infoShown = true
-            drag = .zero
-        } completion: {
-            if infoShown {
-                infoScroll = 0
-                infoSettled = true
+        let animateIn = {
+            withAnimation(anim) {
+                infoShown = true
+                drag = .zero
+            } completion: {
+                infoAnimating = false
+                if infoShown {
+                    infoScroll = 0
+                    infoSettled = true
+                }
             }
+        }
+        if infoInvolved {
+            animateIn()
+        } else {
+            infoAnimating = true
+            DispatchQueue.main.async(execute: animateIn)
         }
     }
 
@@ -40,9 +51,13 @@ extension PhotoViewerScreen {
             infoScroll = 0
             infoSettled = false
         }
-        withAnimation(animation(AppMotion.base)) {
+        // The layers stay until the panel is out and the photo back in place.
+        infoAnimating = true
+        withAnimation(animation(AppMotion.slow)) {
             infoShown = false
             drag = .zero
+        } completion: {
+            if !infoShown { infoAnimating = false }
         }
     }
 
@@ -103,7 +118,7 @@ extension PhotoViewerScreen {
 
     /// The info panel or the photo above it is on screen.
     var infoInvolved: Bool {
-        infoShown || drag.height < 0
+        infoShown || drag.height < 0 || infoAnimating
     }
 
     /// How far the info panel is in: 0 … 1 while it slides in or out,
@@ -116,29 +131,39 @@ extension PhotoViewerScreen {
         return min(max(-drag.height, 0) / distance, 1)
     }
 
-    /// Where the top of the info panel is right now.
-    func panelTop(_ layout: PhotoViewerLayout) -> CGFloat {
+    /// Top of the info panel at rest or beyond (scrolled up, or closing
+    /// from there).
+    private func restingPanelTop(_ layout: PhotoViewerLayout) -> CGFloat {
         if infoSettled {
             return layout.infoPanelTop - infoScroll
         }
-        return layout.size.height - layout.panelHeight * infoProgress(layout)
+        return layout.size.height - layout.panelHeight * max(infoProgress(layout), 1)
+    }
+
+    /// Where the top of the info panel is right now: while it slides in
+    /// or out, right under the photo.
+    func panelTop(_ layout: PhotoViewerLayout) -> CGFloat {
+        if !infoSettled, infoProgress(layout) < 1, let photo = infoPhoto(layout) {
+            return photo.frame.maxY
+        }
+        return restingPanelTop(layout)
     }
 
     /// The photo with the info panel: pinned to the edges above the panel
     /// with its middle kept in sight (`PhotoViewerGeometry.pinned`); while
-    /// the panel slides in, on its way there from the fitted full-screen
-    /// photo.
+    /// the panel slides in, on its way there from the photo as the pager
+    /// shows it.
     func infoPhoto(_ layout: PhotoViewerLayout) -> PhotoViewerGeometry.Pinned? {
         guard let image = currentImage else { return nil }
         let pinned = PhotoViewerGeometry.pinned(
             image.size,
             width: layout.size.width,
             visibleTop: safeTop,
-            panelTop: panelTop(layout)
+            panelTop: restingPanelTop(layout)
         )
         let progress = infoSettled ? 1 : infoProgress(layout)
         guard progress < 1 else { return pinned }
-        let fitted = PhotoViewerGeometry.fitted(image.size, in: layout.bounds)
+        let fitted = fittedPhoto(image, layout)
         return PhotoViewerGeometry.Pinned(
             frame: PhotoViewerGeometry.interpolate(fitted, pinned.frame, progress),
             image: PhotoViewerGeometry.interpolate(fitted, pinned.image, progress)
@@ -160,5 +185,29 @@ extension PhotoViewerScreen {
     /// The pager follows a swipe down.
     func photoOffset(_: PhotoViewerLayout) -> CGFloat {
         !infoShown && drag.height > 0 ? drag.height : 0
+    }
+
+    /// The room the photo is fitted into: between the bars while they
+    /// show (as in Apple Photos the photo stays clear of the filmstrip),
+    /// the whole screen on black.
+    func photoRegion(_ layout: PhotoViewerLayout) -> CGRect {
+        guard !immersive else { return layout.bounds }
+        let top = safeTop + backButtonSize + PhotoViewerMetrics.photoToBars
+        var bottom = safeBottom + toolbarHeight + PhotoViewerMetrics.stripToToolbar + filmstripHeight
+            + PhotoViewerMetrics.photoToBars
+        if stack.items.contains(where: { stack.overlayLink(for: $0) != nil }) {
+            bottom += PhotoViewerMetrics.chipHeight + PhotoViewerMetrics.chipToStrip
+        }
+        return CGRect(x: 0, y: top, width: layout.size.width, height: max(layout.size.height - top - bottom, 1))
+    }
+
+    /// The photo on screen fitted into `photoRegion`.
+    func fittedPhoto(_ image: UIImage, _ layout: PhotoViewerLayout) -> CGRect {
+        PhotoViewerGeometry.fitted(image.size, in: photoRegion(layout))
+    }
+
+    func fitInsets(_ layout: PhotoViewerLayout) -> UIEdgeInsets {
+        let region = photoRegion(layout)
+        return UIEdgeInsets(top: region.minY, left: 0, bottom: layout.size.height - region.maxY, right: 0)
     }
 }
