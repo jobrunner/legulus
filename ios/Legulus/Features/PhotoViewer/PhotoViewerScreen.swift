@@ -74,6 +74,7 @@ struct PhotoViewerScreen: View {
         /// Window coordinates; nil while the photo is at its fitted size.
         var frame: CGRect?
     }
+
     /// Finger travel of the running vertical swipe, negative height = up.
     @State var drag: CGSize = .zero
     /// Size relative to the fitted photo while pinched in below it.
