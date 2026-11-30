@@ -184,8 +184,6 @@ struct PhotoInfoPanel: View {
         )
     }
 
-    /// „1/250 s“ below a second, „2 s“ above.
-
     /// The exposure as the file gives it: a true fraction of a second as
     /// „1/250 s“ (the reciprocal within 2 % of a whole number from 2 up),
     /// anything else as a decimal in the device locale („0,8 s“, „2 s“).

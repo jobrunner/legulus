@@ -20,9 +20,9 @@ struct PhotoStackBuilder {
 
     private func items(for photos: [LocalPhoto]) -> [PhotoStackItem] {
         let sampleList = (try? samples.fetchByIds(Set(photos.map(\.sampleId)))) ?? []
-        let samplesByID = Dictionary(sampleList.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let samplesByID = Dictionary(sampleList.map { ($0.id, $0) }) { first, _ in first }
         let fieldtripList = (try? fieldtrips.fetchByIds(Set(sampleList.compactMap(\.fieldtrip)))) ?? []
-        let fieldtripsByID = Dictionary(fieldtripList.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let fieldtripsByID = Dictionary(fieldtripList.map { ($0.id, $0) }) { first, _ in first }
         return photos.map { photo in
             let sample = samplesByID[photo.sampleId]
             let fieldtrip = sample?.fieldtrip.flatMap { fieldtripsByID[$0] }
