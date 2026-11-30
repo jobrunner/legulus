@@ -88,16 +88,20 @@ extension PhotoViewerScreen {
         }
     }
 
-    /// Deletes the photo on screen (asked before) and shows the next one,
-    /// or the previous one at the end; the last photo closes the viewer.
-    func deleteCurrent() {
-        guard let item = currentItem, let index = stack.items.firstIndex(of: item), onDelete(item) else { return }
+    /// Deletes `item` (asked before; the photo on screen when the trash
+    /// was tapped, not the one on screen now) and shows the next one, or
+    /// the previous one at the end; the last photo closes the viewer.
+    func delete(_ item: PhotoStackItem) {
+        guard let index = stack.items.firstIndex(of: item), onDelete(item) else { return }
         let rest = stack.removing(item.id)
         guard !rest.items.isEmpty else {
             onClose(nil)
             return
         }
-        let next = rest.items[min(index, rest.items.count - 1)].id
+        // The photo on screen stays, unless it is the one deleted.
+        let next = item.id == currentID || !rest.items.contains(where: { $0.id == currentID })
+            ? rest.items[min(index, rest.items.count - 1)].id
+            : currentID
         withAnimation(animation(AppMotion.base)) {
             stack = rest
             currentID = next

@@ -70,7 +70,9 @@ struct PhotoViewerScreen: View {
     @State var pinchScale: CGFloat = 1
     @State var backdropOpacity: Double = 0
     @State var flight: Flight?
-    @State var confirmingDelete = false
+    /// The photo the trash was tapped for: the question and the deletion
+    /// stay with it even if the filmstrip is still rolling to another.
+    @State var deleteTarget: PhotoStackItem?
     @State private var details: [String: PhotoDetails] = [:]
     /// Large pictures the pages have decoded, for the flight back.
     @State var pageImages: [String: UIImage] = [:]
@@ -147,7 +149,7 @@ struct PhotoViewerScreen: View {
                     infoShown: infoShown,
                     onClose: { closeRequest = CloseRequest(link: $0) },
                     onToggleInfo: toggleInfo,
-                    onDelete: { confirmingDelete = true }
+                    onDelete: { deleteTarget = currentItem }
                 )
                 // The filmstrip leaves quickly as soon as the info moves.
                 .animation(animation(AppMotion.fast), value: infoInvolved)
@@ -172,10 +174,15 @@ struct PhotoViewerScreen: View {
         .onChange(of: currentID) { _, id in
             if let id { onCurrentChange(id) }
         }
-        .confirmationDialog("Foto löschen?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-            Button("Löschen", role: .destructive, action: deleteCurrent)
+        .confirmationDialog(
+            "Foto löschen?",
+            isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } }),
+            titleVisibility: .visible,
+            presenting: deleteTarget
+        ) { item in
+            Button("Löschen", role: .destructive) { delete(item) }
             Button("Abbrechen", role: .cancel) {}
-        } message: {
+        } message: { _ in
             Text("Das Foto wird vom Gerät und, falls schon hochgeladen, vom Server entfernt.")
         }
         .accessibilityAction(.escape) { closeRequest = CloseRequest(link: nil) }
@@ -369,7 +376,7 @@ struct PhotoViewerScreen: View {
             }
         }
         .accessibilityAction(named: infoShown ? Text("Details ausblenden") : Text("Details anzeigen"), toggleInfo)
-        .accessibilityAction(named: Text("Löschen")) { confirmingDelete = true }
+        .accessibilityAction(named: Text("Löschen")) { deleteTarget = item }
     }
 
     // MARK: - loading
