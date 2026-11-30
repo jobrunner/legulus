@@ -55,6 +55,9 @@ struct PhotoViewerPage: View {
     /// Counts detail loads; a load only finishes its own, never a newer
     /// one started after a zoom out and back in.
     @State private var detailGeneration = 0
+    /// The photo is zoomed in right now: a zoom that starts before the
+    /// first picture is decoded gets its detail once that is there.
+    @State private var isZoomed = false
 
     /// Long edge of the picture loaded for zooming in. Covers a 12 MP
     /// photo (4032 px) whole; a 48 MP photo comes in at about 16 MP
@@ -72,6 +75,7 @@ struct PhotoViewerPage: View {
                 onZoomedFrame: onZoomedFrame,
                 onZoomChange: { zoomed in
                     onZoomChange(zoomed)
+                    isZoomed = zoomed
                     if zoomed { loadDetail() } else { dropDetail() }
                 },
                 onSingleTap: onSingleTap,
@@ -167,6 +171,9 @@ struct PhotoViewerPage: View {
         if let loaded {
             image = loaded
             onLoaded(loaded)
+            // Zoomed in already while decoding: the zoom stays (same
+            // photo), so no zoom change will ask for the detail.
+            if isZoomed { loadDetail() }
         } else {
             failed = true
             Log.ui.warning("photo viewer: image not readable for \(item.id, privacy: .public)")
