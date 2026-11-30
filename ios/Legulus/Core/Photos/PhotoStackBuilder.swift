@@ -1,8 +1,8 @@
 import Foundation
 
 /// Builds `PhotoStack`s from the local stores and resolves sample code
-/// and fieldtrip for each photo. Lookups are cached per call, so a list
-/// of photos from a handful of samples costs a handful of reads.
+/// and fieldtrip for each photo: two reads per stack (all samples, then
+/// all fieldtrips involved), however many samples the photos come from.
 struct PhotoStackBuilder {
     let photos: LocalPhotoStore
     let samples: LocalSampleStore
@@ -19,25 +19,13 @@ struct PhotoStackBuilder {
     }
 
     private func items(for photos: [LocalPhoto]) -> [PhotoStackItem] {
-        var sampleCache: [String: LocalSample?] = [:]
-        var fieldtripCache: [String: LocalFieldtrip?] = [:]
+        let sampleList = (try? samples.fetchByIds(Set(photos.map(\.sampleId)))) ?? []
+        let samplesByID = Dictionary(sampleList.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let fieldtripList = (try? fieldtrips.fetchByIds(Set(sampleList.compactMap(\.fieldtrip)))) ?? []
+        let fieldtripsByID = Dictionary(fieldtripList.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return photos.map { photo in
-            let sample: LocalSample?
-            if let cached = sampleCache[photo.sampleId] {
-                sample = cached
-            } else {
-                sample = try? samples.fetchById(photo.sampleId)
-                sampleCache[photo.sampleId] = sample
-            }
-            var fieldtrip: LocalFieldtrip?
-            if let fieldtripID = sample?.fieldtrip {
-                if let cached = fieldtripCache[fieldtripID] {
-                    fieldtrip = cached
-                } else {
-                    fieldtrip = try? fieldtrips.fetchById(fieldtripID)
-                    fieldtripCache[fieldtripID] = fieldtrip
-                }
-            }
+            let sample = samplesByID[photo.sampleId]
+            let fieldtrip = sample?.fieldtrip.flatMap { fieldtripsByID[$0] }
             return PhotoStackItem(
                 photo: photo,
                 sampleCode: sample?.sampleID,

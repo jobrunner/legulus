@@ -25,6 +25,14 @@ final class LocalFieldtripStore {
         }
     }
 
+    /// Several fieldtrips by id in one read; unknown ids are left out.
+    func fetchByIds(_ ids: Set<String>) throws -> [LocalFieldtrip] {
+        guard !ids.isEmpty else { return [] }
+        return try database.reader.read { db in
+            try LocalFieldtrip.fetchAll(db, keys: Array(ids))
+        }
+    }
+
     /// Fieldtrip for a given collecting day ("YYYY-MM-DD"). Used on
     /// the home dashboard to surface "today's active fieldtrip".
     func fetchByCollectingDay(_ day: String) throws -> LocalFieldtrip? {

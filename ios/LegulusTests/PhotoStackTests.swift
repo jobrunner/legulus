@@ -106,6 +106,20 @@ final class PhotoStackTests: XCTestCase {
         XCTAssertEqual(builder.all().items.map(\.id), ["new", "old"])
     }
 
+    func testBuilder_AllStackResolvesEverySample() throws {
+        let first = try samples.createLocal(lat: 49.79, lon: 9.94, collectedFrom: Date(timeIntervalSince1970: 1000))
+        let second = try samples.createLocal(lat: 49.80, lon: 9.95, collectedFrom: Date(timeIntervalSince1970: 2000))
+        try photos.insert(photo("a", sampleID: first.id, createdAt: Date(timeIntervalSince1970: 10)))
+        try photos.insert(photo("b", sampleID: second.id, createdAt: Date(timeIntervalSince1970: 20)))
+        try photos.insert(photo("c", sampleID: "gelöscht", createdAt: Date(timeIntervalSince1970: 30)))
+
+        let codes = Dictionary(uniqueKeysWithValues: builder.all().items.map { ($0.id, $0.sampleCode) })
+
+        XCTAssertEqual(codes["a"], first.sampleID)
+        XCTAssertEqual(codes["b"], second.sampleID)
+        XCTAssertEqual(codes["c"], .some(nil), "Foto ohne Probe bleibt ohne Code")
+    }
+
     func testBuilder_EmptyStack() {
         XCTAssertTrue(builder.all().items.isEmpty)
         XCTAssertTrue(builder.sample("nope").items.isEmpty)
