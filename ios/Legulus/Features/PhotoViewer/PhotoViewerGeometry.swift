@@ -115,6 +115,13 @@ enum PhotoViewerGeometry {
         return min(1, max(available, 0) / content)
     }
 
+    /// Two pictures of the same photo at different resolutions: the same
+    /// aspect within a pixel's rounding.
+    static func sameShape(_ lhs: CGSize, _ rhs: CGSize) -> Bool {
+        guard lhs.width > 0, lhs.height > 0, rhs.width > 0, rhs.height > 0 else { return false }
+        return abs(lhs.width / lhs.height - rhs.width / rhs.height) < 0.01
+    }
+
     /// A rect `fraction` of the way from `start` to `end`.
     static func interpolate(_ start: CGRect, _ end: CGRect, _ fraction: CGFloat) -> CGRect {
         CGRect(

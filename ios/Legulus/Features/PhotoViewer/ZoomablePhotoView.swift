@@ -84,6 +84,11 @@ final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
     var image: UIImage? {
         didSet {
             imageView.image = detailImage ?? image
+            // The same photo sharper (thumbnail → large picture, or back):
+            // zoom and viewport stay, a pinch already under way included.
+            if let oldValue, let image, PhotoViewerGeometry.sameShape(oldValue.size, image.size) {
+                return
+            }
             setZoomScale(minimumZoomScale, animated: false)
             needsFit = true
             setNeedsLayout()

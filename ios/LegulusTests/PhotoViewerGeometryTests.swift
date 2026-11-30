@@ -67,6 +67,14 @@ final class PhotoViewerGeometryTests: XCTestCase {
         XCTAssertEqual(PhotoViewerGeometry.fittingScale(content: 594, available: -10), 0)
     }
 
+    func testSameShape_ThumbnailAndLargePictureOfOnePhoto() {
+        // Vorschau 300 × 225 (gerundet) und großes Bild 3072 × 2304.
+        XCTAssertTrue(PhotoViewerGeometry.sameShape(CGSize(width: 300, height: 225), CGSize(width: 3072, height: 2304)))
+        XCTAssertTrue(PhotoViewerGeometry.sameShape(CGSize(width: 301, height: 225), CGSize(width: 3072, height: 2304)))
+        XCTAssertFalse(PhotoViewerGeometry.sameShape(CGSize(width: 225, height: 300), CGSize(width: 3072, height: 2304)))
+        XCTAssertFalse(PhotoViewerGeometry.sameShape(.zero, CGSize(width: 3072, height: 2304)))
+    }
+
     func testDisplayed_ScalesAroundCentreThenMoves() {
         let fitted = CGRect(x: 0, y: 250, width: 400, height: 300)
         let rect = PhotoViewerGeometry.displayed(
