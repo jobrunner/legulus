@@ -185,12 +185,18 @@ struct PhotoInfoPanel: View {
     }
 
     /// „1/250 s“ below a second, „2 s“ above.
-    static func exposureText(_ seconds: Double) -> String {
-        if seconds < 1 {
-            let denominator = Int((1 / seconds).rounded())
-            return "1/\(denominator) s"
+
+    /// The exposure as the file gives it: a true fraction of a second as
+    /// „1/250 s“ (the reciprocal within 2 % of a whole number from 2 up),
+    /// anything else as a decimal in the device locale („0,8 s“, „2 s“).
+    /// Rounding every short time to 1/n turned 0.8 s into „1/1 s“.
+    static func exposureText(_ seconds: Double, locale: Locale = .current) -> String {
+        let reciprocal = 1 / seconds
+        let whole = reciprocal.rounded()
+        if seconds < 1, whole >= 2, abs(reciprocal - whole) <= whole * 0.02 {
+            return "1/\(Int(whole)) s"
         }
-        return "\(seconds.formatted(.number.precision(.fractionLength(0 ... 1)))) s"
+        return "\(seconds.formatted(.number.precision(.fractionLength(0 ... 2)).locale(locale))) s"
     }
 }
 
