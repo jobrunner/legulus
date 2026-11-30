@@ -120,28 +120,50 @@ struct PhotoViewerChrome: View {
     }
 
     /// Share | favourite + info | delete.
+    ///
+    /// With large text the scaled widths would push the outer buttons off
+    /// a narrow screen; then the widths give way to fit
+    /// (`PhotoViewerGeometry.fittingScale`) while the heights keep
+    /// growing, so the tap targets stay large. A long press shows a
+    /// button large (Large Content Viewer), as in the system's bars.
     private var toolbar: some View {
+        GeometryReader { geo in
+            let spacing = 2 * AppSpacing.xl + 2 * AppSpacing.md
+            let buttons = 2 * toolbarButtonSize + 2 * pillSlotWidth
+            toolbarRow(widthScale: PhotoViewerGeometry.fittingScale(
+                content: buttons,
+                available: geo.size.width - spacing
+            ))
+        }
+        .frame(height: toolbarButtonSize)
+    }
+
+    private func toolbarRow(widthScale: CGFloat) -> some View {
         HStack(spacing: 0) {
-            toolButton("square.and.arrow.up", label: "Teilen", width: toolbarButtonSize, action: {})
+            toolButton("square.and.arrow.up", label: "Teilen", width: toolbarButtonSize * widthScale, action: {})
                 .disabled(true)
                 .pillStyle(contrast: contrast)
             Spacer(minLength: AppSpacing.md)
             HStack(spacing: 0) {
-                toolButton("heart", label: "Favorit", width: pillSlotWidth, action: {})
+                toolButton("heart", label: "Favorit", width: pillSlotWidth * widthScale, action: {})
                     .disabled(true)
                 Button(action: onToggleInfo) {
                     Image(systemName: infoShown ? "info.circle.fill" : "info.circle")
                         .contentTransition(.symbolEffect(.replace))
                         .font(AppFont.barIcon)
-                        .frame(width: pillSlotWidth, height: toolbarButtonSize)
+                        .frame(width: pillSlotWidth * widthScale, height: toolbarButtonSize)
                         .contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text("Details"))
                 .accessibilityAddTraits(infoShown ? .isSelected : [])
+                .accessibilityShowsLargeContentViewer {
+                    Image(systemName: infoShown ? "info.circle.fill" : "info.circle")
+                    Text("Details")
+                }
             }
             .pillStyle(contrast: contrast)
             Spacer(minLength: AppSpacing.md)
-            toolButton("trash", label: "Löschen", width: toolbarButtonSize, action: onDelete)
+            toolButton("trash", label: "Löschen", width: toolbarButtonSize * widthScale, action: onDelete)
                 .pillStyle(contrast: contrast)
         }
         .foregroundStyle(AppColor.textPrimary)
@@ -161,6 +183,10 @@ struct PhotoViewerChrome: View {
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(label))
+        .accessibilityShowsLargeContentViewer {
+            Image(systemName: systemImage)
+            Text(label)
+        }
     }
 }
 

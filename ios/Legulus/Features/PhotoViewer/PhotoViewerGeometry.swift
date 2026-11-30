@@ -108,6 +108,13 @@ enum PhotoViewerGeometry {
         return max(zoom, zoomFloor)
     }
 
+    /// Factor for widths laid out side by side so they fit `available`:
+    /// 1 while they fit, smaller once large text makes them wider.
+    static func fittingScale(content: CGFloat, available: CGFloat) -> CGFloat {
+        guard content > 0 else { return 1 }
+        return min(1, max(available, 0) / content)
+    }
+
     /// A rect `fraction` of the way from `start` to `end`.
     static func interpolate(_ start: CGRect, _ end: CGRect, _ fraction: CGFloat) -> CGRect {
         CGRect(

@@ -57,6 +57,16 @@ final class PhotoViewerGeometryTests: XCTestCase {
         XCTAssertEqual(PhotoViewerGeometry.maximumZoom(sourceLongEdge: nil, fittedLongEdge: 524, displayScale: 3), 4)
     }
 
+    func testFittingScale_FullWhileItFits() {
+        XCTAssertEqual(PhotoViewerGeometry.fittingScale(content: 248, available: 315), 1)
+    }
+
+    func testFittingScale_ShrinksWhenLargeTextMakesItWider() {
+        // AX5 auf 375 pt: 2 × 139 + 2 × 158 = 594 pt Knöpfe, 303 pt Platz.
+        XCTAssertEqual(PhotoViewerGeometry.fittingScale(content: 594, available: 303), 303.0 / 594, accuracy: 0.0001)
+        XCTAssertEqual(PhotoViewerGeometry.fittingScale(content: 594, available: -10), 0)
+    }
+
     func testDisplayed_ScalesAroundCentreThenMoves() {
         let fitted = CGRect(x: 0, y: 250, width: 400, height: 300)
         let rect = PhotoViewerGeometry.displayed(

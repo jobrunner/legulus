@@ -34,6 +34,32 @@ final class PhotoViewerTests: XCTestCase {
         checkViewerFromGallery(app)
     }
 
+    /// Bei größter Schrift (AX5) passt die Werkzeugleiste auf den
+    /// Bildschirm: alle Knöpfe ganz zu sehen und antippbar.
+    @MainActor
+    func testToolbarFitsWithLargestText() {
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: 49.681, longitude: 10.0406))
+        let app = TestBackend.launchApp(
+            signedIn: true,
+            resetLocationPermission: true,
+            contentSize: "UICTContentSizeCategoryAccessibilityXXXL"
+        )
+        XCTAssertTrue(app.buttons["Probe nachtragen"].waitForExistence(timeout: 15), "Startansicht erscheint nicht")
+        addRetrospectiveSample(app, photoIndex: 0)
+        let thumb = app.buttons["Foto 1 von 1"]
+        XCTAssertTrue(thumb.waitForExistence(timeout: 10), "Foto-Streifen zeigt das Foto nicht")
+        thumb.tap()
+        XCTAssertTrue(app.images["Foto 1 von 1"].waitForExistence(timeout: 5), "Viewer öffnet nicht")
+        attachScreenshot(app, "viewer-ax5")
+        let screen = app.frame
+        for label in ["Teilen", "Favorit", "Details", "Löschen"] {
+            let button = app.buttons[label]
+            XCTAssertTrue(button.exists, "„\(label)“ fehlt")
+            XCTAssertTrue(screen.contains(button.frame), "„\(label)“ ragt bei AX5 über den Bildschirm: \(button.frame)")
+        }
+        XCTAssertTrue(app.buttons["Löschen"].isHittable, "„Löschen“ ist bei AX5 nicht antippbar")
+    }
+
     // MARK: - steps
 
     /// Aus dem Foto-Streifen: Stack = Fotos dieser Probe, kein Chip;
@@ -214,6 +240,11 @@ final class PhotoViewerTests: XCTestCase {
         fromPhoto.tap()
         let images = app.images
             .matching(NSPredicate(format: "label BEGINSWITH 'Photo' OR label BEGINSWITH 'Foto'"))
+        // Bei großer Schrift füllt der Hinweis zum privaten Zugriff den
+        // Picker; die Fotos liegen darunter.
+        for _ in 0 ..< 3 where !images.firstMatch.waitForExistence(timeout: 4) {
+            app.swipeUp()
+        }
         XCTAssertTrue(images.firstMatch.waitForExistence(timeout: 10), "Mediathek zeigt keine Fotos")
         // Die Zellen des Pickers gelten als nicht „hittable“, ein Tap auf
         // ihre Mitte wählt trotzdem.

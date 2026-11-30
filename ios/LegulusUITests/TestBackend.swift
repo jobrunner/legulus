@@ -18,8 +18,17 @@ enum TestBackend {
     /// iOS 26 „Passwort sichern?“ an, und dieses System-Sheet legt
     /// sich verzögert über den weiteren Testablauf.
     @MainActor
-    static func launchApp(signedIn: Bool = false, resetLocationPermission: Bool = false) -> XCUIApplication {
+    /// `contentSize`: a Dynamic Type size as UIKit names it, e.g.
+    /// `UICTContentSizeCategoryAccessibilityXXXL` for AX5.
+    static func launchApp(
+        signedIn: Bool = false,
+        resetLocationPermission: Bool = false,
+        contentSize: String? = nil
+    ) -> XCUIApplication {
         let app = XCUIApplication()
+        if let contentSize {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", contentSize]
+        }
         if resetLocationPermission {
             app.resetAuthorizationStatus(for: .location)
         }
