@@ -158,6 +158,7 @@ struct PhotoViewerChrome: View {
                 .accessibilityAddTraits(infoShown ? .isSelected : [])
                 .accessibilityShowsLargeContentViewer {
                     Image(systemName: infoShown ? "info.circle.fill" : "info.circle")
+                        .accessibilityHidden(true)
                     Text("Details")
                 }
             }
@@ -185,6 +186,7 @@ struct PhotoViewerChrome: View {
         .accessibilityLabel(Text(label))
         .accessibilityShowsLargeContentViewer {
             Image(systemName: systemImage)
+                .accessibilityHidden(true)
             Text(label)
         }
     }

@@ -25,6 +25,19 @@ struct PhotoViewerPage: View {
     var onVerticalPanEnded: (CGSize, CGPoint) -> Void
     var onPinchShrink: (CGFloat) -> Void
     var onPinchClose: (CGFloat) -> Void
+    /// What VoiceOver says and does on the photo. Set on the photo
+    /// itself, not on the page: the link button lies over the photo and
+    /// has to stay an element of its own.
+    let photoAccessibility: PhotoAccessibility
+
+    struct PhotoAccessibility {
+        let label: Text
+        let infoActionName: Text
+        /// Swipe up or down on the photo: +1 next photo, -1 previous.
+        let onStep: (Int) -> Void
+        let onToggleInfo: () -> Void
+        let onDelete: () -> Void
+    }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var image: UIImage?
@@ -58,6 +71,18 @@ struct PhotoViewerPage: View {
                 onPinchShrink: onPinchShrink,
                 onPinchClose: onPinchClose
             )
+            .accessibilityElement()
+            .accessibilityLabel(photoAccessibility.label)
+            .accessibilityAddTraits(.isImage)
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: photoAccessibility.onStep(1)
+                case .decrement: photoAccessibility.onStep(-1)
+                @unknown default: break
+                }
+            }
+            .accessibilityAction(named: photoAccessibility.infoActionName, photoAccessibility.onToggleInfo)
+            .accessibilityAction(named: Text("Löschen"), photoAccessibility.onDelete)
             if image == nil, placeholder == nil {
                 if failed {
                     VStack(spacing: AppSpacing.sm) {

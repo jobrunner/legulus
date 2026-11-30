@@ -99,9 +99,8 @@ extension PhotoViewerScreen {
             return
         }
         // The photo on screen stays, unless it is the one deleted.
-        let next = item.id == currentID || !rest.items.contains(where: { $0.id == currentID })
-            ? rest.items[min(index, rest.items.count - 1)].id
-            : currentID
+        let currentStays = item.id != currentID && rest.items.contains { $0.id == currentID }
+        let next = currentStays ? currentID : rest.items[min(index, rest.items.count - 1)].id
         withAnimation(animation(AppMotion.base)) {
             stack = rest
             currentID = next

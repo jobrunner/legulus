@@ -17,9 +17,10 @@ enum TestBackend {
     /// Login-Formular: nach einer Eingabe ins Passwortfeld bietet
     /// iOS 26 „Passwort sichern?“ an, und dieses System-Sheet legt
     /// sich verzögert über den weiteren Testablauf.
+    ///
+    /// `contentSize`: eine Dynamic-Type-Größe, wie UIKit sie nennt, z.B.
+    /// `UICTContentSizeCategoryAccessibilityXXXL` für AX5.
     @MainActor
-    /// `contentSize`: a Dynamic Type size as UIKit names it, e.g.
-    /// `UICTContentSizeCategoryAccessibilityXXXL` for AX5.
     static func launchApp(
         signedIn: Bool = false,
         resetLocationPermission: Bool = false,

@@ -357,11 +357,13 @@ struct PhotoViewerScreen: View {
             maxPixel: min(max(layout.size.width, layout.size.height) * displayScale * 2, 3072),
             fitInsets: fitInsets(layout),
             link: stack.overlayLink(for: item),
-            showsLink: showsLink,
+            // Only on the photo on screen: as an element of its own the link
+            // of a neighbouring page would be reachable off screen.
+            showsLink: showsLink && item.id == currentItem?.id,
             isCurrent: item.id == currentItem?.id,
             onLink: { closeRequest = CloseRequest(link: $0) },
-            onLoaded: {
-                pageImages[item.id] = $0
+            onLoaded: { image in
+                pageImages[item.id] = image
                 keepImagesNearCurrent()
             },
             // Only the photo on screen decides: a page left zoomed must not
@@ -377,20 +379,14 @@ struct PhotoViewerScreen: View {
             },
             onPinchClose: { _ in
                 close(opening: nil, layout: layout)
-            }
+            },
+            photoAccessibility: PhotoViewerPage.PhotoAccessibility(
+                label: Text("Foto \(index + 1) von \(stack.items.count)"),
+                infoActionName: infoShown ? Text("Details ausblenden") : Text("Details anzeigen"),
+                onStep: step(by:),
+                onToggleInfo: toggleInfo
+            ) { deleteTarget = item }
         )
-        .accessibilityElement()
-        .accessibilityLabel(Text("Foto \(index + 1) von \(stack.items.count)"))
-        .accessibilityAddTraits(.isImage)
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: step(by: 1)
-            case .decrement: step(by: -1)
-            @unknown default: break
-            }
-        }
-        .accessibilityAction(named: infoShown ? Text("Details ausblenden") : Text("Details anzeigen"), toggleInfo)
-        .accessibilityAction(named: Text("Löschen")) { deleteTarget = item }
     }
 
     // MARK: - loading
