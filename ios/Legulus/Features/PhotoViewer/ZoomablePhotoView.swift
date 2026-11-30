@@ -25,6 +25,12 @@ struct ZoomablePhotoView: UIViewRepresentable {
     /// filmstrip and toolbar); a change animates the photo to its new
     /// size.
     var fitInsets: UIEdgeInsets = .zero
+    /// The same photo sharper, for zooming in: shown instead of `image`
+    /// without touching the zoom; nil goes back to `image`.
+    var detailImage: UIImage?
+    /// Pixels on the long edge of the photo file: sets how far it zooms
+    /// (`PhotoViewerGeometry.maximumZoom`).
+    var sourceLongEdge: CGFloat?
     /// Called when the zoom crosses the unzoomed state, true = zoomed.
     var onZoomChange: (Bool) -> Void = { _ in }
     var onSingleTap: () -> Void = {}
@@ -50,6 +56,12 @@ struct ZoomablePhotoView: UIViewRepresentable {
         if view.image !== image {
             view.image = image
         }
+        if view.detailImage !== detailImage {
+            view.detailImage = detailImage
+        }
+        if view.sourceLongEdge != sourceLongEdge {
+            view.sourceLongEdge = sourceLongEdge
+        }
         view.fitInsets = fitInsets
     }
 }
@@ -58,7 +70,6 @@ struct ZoomablePhotoView: UIViewRepresentable {
 final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     /// Zoom a double tap goes to, relative to the fitted size.
     private static let doubleTapScale: CGFloat = 2.5
-    private static let maxScale: CGFloat = 4
     /// A pinch released below this size (relative to fitted) closes.
     static let closingScale: CGFloat = 0.85
 
@@ -66,11 +77,21 @@ final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
 
     var image: UIImage? {
         didSet {
-            imageView.image = image
+            imageView.image = detailImage ?? image
             setZoomScale(minimumZoomScale, animated: false)
             needsFit = true
             setNeedsLayout()
         }
+    }
+
+    var detailImage: UIImage? {
+        didSet {
+            imageView.image = detailImage ?? image
+        }
+    }
+
+    var sourceLongEdge: CGFloat? {
+        didSet { updateMaximumZoom() }
     }
 
     var fitInsets: UIEdgeInsets = .zero {
@@ -96,7 +117,7 @@ final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
         contentInsetAdjustmentBehavior = .never
         decelerationRate = .fast
         minimumZoomScale = 1
-        maximumZoomScale = Self.maxScale
+        maximumZoomScale = PhotoViewerGeometry.zoomFloor
         bouncesZoom = true
         // Unzoomed there is nothing to scroll; the pan would only steal
         // the horizontal swipe from the paging ScrollView around us.
@@ -141,6 +162,7 @@ final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
             let fitted = fittedSize()
             imageView.frame = CGRect(origin: .zero, size: fitted)
             contentSize = fitted
+            updateMaximumZoom()
         }
         centerContent()
     }
@@ -248,6 +270,15 @@ final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
         } else {
             apply()
         }
+    }
+
+    private func updateMaximumZoom() {
+        let fitted = fittedSize()
+        maximumZoomScale = PhotoViewerGeometry.maximumZoom(
+            sourceLongEdge: sourceLongEdge,
+            fittedLongEdge: max(fitted.width, fitted.height),
+            displayScale: traitCollection.displayScale
+        )
     }
 
     /// The room for the fitted photo: the view's size less the insets.

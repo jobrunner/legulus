@@ -27,13 +27,28 @@ struct PhotoViewerPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var image: UIImage?
     @State private var failed = false
+    /// Pixels on the long edge of the photo file.
+    @State private var sourceLongEdge: CGFloat?
+    /// The photo at (nearly) full resolution, only while zoomed in.
+    @State private var detail: UIImage?
+    @State private var detailTask: Task<Void, Never>?
+
+    /// Long edge of the picture loaded for zooming in. Covers a 12 MP
+    /// photo (4032 px) whole; a 48 MP photo comes in at about 16 MP
+    /// (64 MB decoded) instead of 190 MB.
+    private static let detailMaxPixel: CGFloat = 4608
 
     var body: some View {
         ZStack {
             ZoomablePhotoView(
                 image: image ?? placeholder,
                 fitInsets: fitInsets,
-                onZoomChange: onZoomChange,
+                detailImage: detail,
+                sourceLongEdge: sourceLongEdge,
+                onZoomChange: { zoomed in
+                    onZoomChange(zoomed)
+                    if zoomed { loadDetail() } else { dropDetail() }
+                },
                 onSingleTap: onSingleTap,
                 onVerticalPan: onVerticalPan,
                 onVerticalPanEnded: onVerticalPanEnded,
@@ -84,9 +99,10 @@ struct PhotoViewerPage: View {
         guard image == nil else { return }
         let path = item.photo.localPath
         let pixels = maxPixel
-        let loaded = await Task.detached(priority: .userInitiated) {
-            PhotoStorage.thumbnail(relativePath: path, maxPixel: pixels)
+        let (loaded, longEdge) = await Task.detached(priority: .userInitiated) {
+            (PhotoStorage.thumbnail(relativePath: path, maxPixel: pixels), PhotoStorage.longEdge(relativePath: path))
         }.value
+        sourceLongEdge = longEdge
         if let loaded {
             image = loaded
             onLoaded(loaded)
@@ -94,6 +110,29 @@ struct PhotoViewerPage: View {
             failed = true
             Log.ui.warning("photo viewer: image not readable for \(item.id, privacy: .public)")
         }
+    }
+
+    /// Zoomed in: the photo at full resolution (up to `detailMaxPixel`)
+    /// once, if the file has more than the picture on screen.
+    private func loadDetail() {
+        guard detail == nil, detailTask == nil, let sourceLongEdge, let image else { return }
+        let target = min(sourceLongEdge, Self.detailMaxPixel)
+        guard target > max(image.size.width, image.size.height) * image.scale else { return }
+        let path = item.photo.localPath
+        detailTask = Task {
+            let loaded = await Task.detached(priority: .userInitiated) {
+                PhotoStorage.thumbnail(relativePath: path, maxPixel: target)
+            }.value
+            if !Task.isCancelled { detail = loaded }
+            detailTask = nil
+        }
+    }
+
+    /// Back to the fitted photo: the large picture goes.
+    private func dropDetail() {
+        detailTask?.cancel()
+        detailTask = nil
+        detail = nil
     }
 }
 

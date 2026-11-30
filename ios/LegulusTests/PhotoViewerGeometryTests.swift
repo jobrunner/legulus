@@ -43,6 +43,20 @@ final class PhotoViewerGeometryTests: XCTestCase {
         XCTAssertEqual(rect, CGRect(x: 60, y: 100, width: 280, height: 560))
     }
 
+    func testMaximumZoom_OneSourcePixelBecomesSixDevicePixels() {
+        // 4032 px lang, eingepasst 524 pt bei 3× = 1572 Gerätepixel:
+        // 4032 × 6 / 1572 ≈ 15,4.
+        let zoom = PhotoViewerGeometry.maximumZoom(sourceLongEdge: 4032, fittedLongEdge: 524, displayScale: 3)
+        XCTAssertEqual(zoom, 4032 * 6 / 1572, accuracy: 0.001)
+    }
+
+    func testMaximumZoom_NeverBelowFour() {
+        // Kleines Bild: 800 × 6 / 1572 ≈ 3,1, also bleibt es bei 4.
+        XCTAssertEqual(PhotoViewerGeometry.maximumZoom(sourceLongEdge: 800, fittedLongEdge: 524, displayScale: 3), 4)
+        // Unbekannte Größe.
+        XCTAssertEqual(PhotoViewerGeometry.maximumZoom(sourceLongEdge: nil, fittedLongEdge: 524, displayScale: 3), 4)
+    }
+
     func testDisplayed_ScalesAroundCentreThenMoves() {
         let fitted = CGRect(x: 0, y: 250, width: 400, height: 300)
         let rect = PhotoViewerGeometry.displayed(

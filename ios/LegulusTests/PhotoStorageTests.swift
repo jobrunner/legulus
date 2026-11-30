@@ -60,6 +60,13 @@ final class PhotoStorageTests: XCTestCase {
         XCTAssertGreaterThan(size.height, size.width, "Hochformat muss aufrecht ankommen")
     }
 
+    func testLongEdge_FromHeaderRegardlessOfOrientation() throws {
+        let data = try Self.jpeg(width: 400, height: 300, orientation: 6)
+        let path = try PhotoStorage.write(data: data, sampleID: sampleID, photoID: "p1")
+        XCTAssertEqual(PhotoStorage.longEdge(relativePath: path), 400)
+        XCTAssertNil(PhotoStorage.longEdge(relativePath: "photos/\(sampleID)/fehlt.jpg"))
+    }
+
     func testThumbnail_MissingFileIsNil() {
         XCTAssertNil(PhotoStorage.thumbnail(relativePath: "photos/\(sampleID)/fehlt.jpg", maxPixel: 100))
         XCTAssertNil(PhotoStorage.fileSize(relativePath: "photos/\(sampleID)/fehlt.jpg"))

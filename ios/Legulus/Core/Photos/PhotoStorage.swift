@@ -71,6 +71,18 @@ enum PhotoStorage {
         return UIImage(cgImage: image)
     }
 
+    /// Pixels on the long edge of the stored photo, from the file header
+    /// (nothing decoded); nil when the file is missing or not an image.
+    static func longEdge(relativePath: String) -> CGFloat? {
+        guard let url = absoluteURL(forRelative: relativePath),
+              let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int
+        else { return nil }
+        return CGFloat(max(width, height))
+    }
+
     /// Size of the stored file in bytes; nil when it is missing.
     static func fileSize(relativePath: String) -> Int64? {
         guard let url = absoluteURL(forRelative: relativePath),

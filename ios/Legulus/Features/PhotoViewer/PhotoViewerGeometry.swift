@@ -90,6 +90,24 @@ enum PhotoViewerGeometry {
         )
     }
 
+    /// Zoom the photo viewer allows at least, relative to the fitted photo.
+    static let zoomFloor: CGFloat = 4
+    /// At full zoom one pixel of the photo file covers this many device
+    /// pixels. Matched against Apple Photos on an iPhone 14 Pro with the
+    /// same photo at full zoom: there the subject came out twice as large
+    /// as with 3.
+    static let devicePixelsPerSourcePixel: CGFloat = 6
+
+    /// How far the viewer zooms into a photo, relative to its fitted
+    /// size: until one pixel of the file covers
+    /// `devicePixelsPerSourcePixel` device pixels, never less than
+    /// `zoomFloor`. A fixed limit cut large photos short.
+    static func maximumZoom(sourceLongEdge: CGFloat?, fittedLongEdge: CGFloat, displayScale: CGFloat) -> CGFloat {
+        guard let sourceLongEdge, fittedLongEdge > 0, displayScale > 0 else { return zoomFloor }
+        let zoom = sourceLongEdge * devicePixelsPerSourcePixel / (fittedLongEdge * displayScale)
+        return max(zoom, zoomFloor)
+    }
+
     /// A rect `fraction` of the way from `start` to `end`.
     static func interpolate(_ start: CGRect, _ end: CGRect, _ fraction: CGFloat) -> CGRect {
         CGRect(
