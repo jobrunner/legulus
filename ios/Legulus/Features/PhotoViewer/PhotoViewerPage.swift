@@ -15,6 +15,8 @@ struct PhotoViewerPage: View {
     let link: PhotoContextLink?
     /// The link is wanted now (bars up, nothing moving).
     let showsLink: Bool
+    /// The pager shows this photo; any other page drops its zoom.
+    let isCurrent: Bool
     var onLink: (PhotoContextLink) -> Void
     var onLoaded: (UIImage) -> Void
     var onZoomChange: (Bool) -> Void
@@ -45,6 +47,7 @@ struct PhotoViewerPage: View {
                 fitInsets: fitInsets,
                 detailImage: detail,
                 sourceLongEdge: sourceLongEdge,
+                isCurrent: isCurrent,
                 onZoomChange: { zoomed in
                     onZoomChange(zoomed)
                     if zoomed { loadDetail() } else { dropDetail() }

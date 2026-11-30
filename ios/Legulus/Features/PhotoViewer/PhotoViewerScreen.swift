@@ -63,6 +63,7 @@ struct PhotoViewerScreen: View {
     /// The info panel animates in from the button or out again: its
     /// layers stay until the animation has finished.
     @State var infoAnimating = false
+    /// The photo on screen is zoomed in (reported by its page only).
     @State var zoomed = false
     /// Finger travel of the running vertical swipe, negative height = up.
     @State var drag: CGSize = .zero
@@ -178,6 +179,8 @@ struct PhotoViewerScreen: View {
         .onChange(of: currentID) { _, id in
             if let id { onCurrentChange(id) }
             keepImagesNearCurrent()
+            // The new photo starts unzoomed; the old page drops its zoom.
+            zoomed = false
         }
         .confirmationDialog(
             "Foto löschen?",
@@ -355,12 +358,15 @@ struct PhotoViewerScreen: View {
             fitInsets: fitInsets(layout),
             link: stack.overlayLink(for: item),
             showsLink: showsLink,
+            isCurrent: item.id == currentItem?.id,
             onLink: { closeRequest = CloseRequest(link: $0) },
             onLoaded: {
                 pageImages[item.id] = $0
                 keepImagesNearCurrent()
             },
-            onZoomChange: { zoomed = $0 },
+            // Only the photo on screen decides: a page left zoomed must not
+            // lock paging for the next one.
+            onZoomChange: { if item.id == currentItem?.id { zoomed = $0 } },
             onSingleTap: handleTap,
             onVerticalPan: { drag = $0 },
             onVerticalPanEnded: { translation, velocity in

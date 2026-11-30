@@ -31,6 +31,9 @@ struct ZoomablePhotoView: UIViewRepresentable {
     /// Pixels on the long edge of the photo file: sets how far it zooms
     /// (`PhotoViewerGeometry.maximumZoom`).
     var sourceLongEdge: CGFloat?
+    /// False once the pager shows another photo: this one goes back to
+    /// its fitted size, as in Apple Photos.
+    var isCurrent = true
     /// Called when the zoom crosses the unzoomed state, true = zoomed.
     var onZoomChange: (Bool) -> Void = { _ in }
     var onSingleTap: () -> Void = {}
@@ -63,6 +66,9 @@ struct ZoomablePhotoView: UIViewRepresentable {
             view.sourceLongEdge = sourceLongEdge
         }
         view.fitInsets = fitInsets
+        if !isCurrent {
+            view.resetZoom()
+        }
     }
 }
 
@@ -255,6 +261,12 @@ final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
     }
 
     // MARK: - layout
+
+    /// Back to the fitted photo at once (a page the pager has left).
+    func resetZoom() {
+        guard zoomScale > minimumZoomScale + 0.01 else { return }
+        setZoomScale(minimumZoomScale, animated: false)
+    }
 
     /// Fits the photo to new insets; unzoomed only, zoomed it follows
     /// when the zoom returns.
