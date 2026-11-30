@@ -17,6 +17,10 @@ struct PhotoViewerPage: View {
     let showsLink: Bool
     /// The pager shows this photo; any other page drops its zoom.
     let isCurrent: Bool
+    /// This photo or one next to it is on screen. Only then the page
+    /// holds its large picture: `LazyHStack` keeps the state of pages it
+    /// has shown, so pictures kept everywhere added up to hundreds of MB.
+    let nearCurrent: Bool
     var onLink: (PhotoContextLink) -> Void
     var onLoaded: (UIImage) -> Void
     var onZoomChange: (Bool) -> Void
@@ -102,7 +106,13 @@ struct PhotoViewerPage: View {
         }
         .overlay { linkButton }
         .animation(AppMotion.respecting(AppMotion.fast, reduceMotion: reduceMotion), value: showsLink)
-        .task(id: item.id) { await load() }
+        .task(id: LoadKey(id: item.id, near: nearCurrent)) {
+            if nearCurrent {
+                await load()
+            } else {
+                release()
+            }
+        }
         // The viewer keeps large pictures only near the photo on screen;
         // a page coming back into view reports its picture again.
         .onAppear { if let image { onLoaded(image) } }
@@ -124,6 +134,18 @@ struct PhotoViewerPage: View {
                 }
             }
         }
+    }
+
+    private struct LoadKey: Equatable {
+        let id: String
+        let near: Bool
+    }
+
+    /// Far from the photo on screen: the large pictures go, the
+    /// thumbnail (`placeholder`) stays for a quick look when paging back.
+    private func release() {
+        image = nil
+        dropDetail()
     }
 
     private func load() async {

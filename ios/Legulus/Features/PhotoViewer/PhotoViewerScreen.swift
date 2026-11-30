@@ -334,10 +334,11 @@ struct PhotoViewerScreen: View {
     // MARK: - pager
 
     private func pager(_ layout: PhotoViewerLayout) -> some View {
-        ScrollView(.horizontal) {
+        let currentIndex = currentItem.flatMap { stack.items.firstIndex(of: $0) } ?? 0
+        return ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
                 ForEach(Array(stack.items.enumerated()), id: \.element.id) { index, item in
-                    page(item, index: index, layout: layout)
+                    page(item, index: index, nearCurrent: abs(index - currentIndex) <= 1, layout: layout)
                         .containerRelativeFrame([.horizontal, .vertical])
                         .id(item.id)
                 }
@@ -350,7 +351,7 @@ struct PhotoViewerScreen: View {
         .scrollDisabled(zoomed || infoShown)
     }
 
-    private func page(_ item: PhotoStackItem, index: Int, layout: PhotoViewerLayout) -> some View {
+    private func page(_ item: PhotoStackItem, index: Int, nearCurrent: Bool, layout: PhotoViewerLayout) -> some View {
         PhotoViewerPage(
             item: item,
             placeholder: presenter.images[item.id],
@@ -361,6 +362,7 @@ struct PhotoViewerScreen: View {
             // of a neighbouring page would be reachable off screen.
             showsLink: showsLink && item.id == currentItem?.id,
             isCurrent: item.id == currentItem?.id,
+            nearCurrent: nearCurrent,
             onLink: { closeRequest = CloseRequest(link: $0) },
             onLoaded: { image in
                 pageImages[item.id] = image
