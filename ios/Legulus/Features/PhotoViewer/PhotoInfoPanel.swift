@@ -15,6 +15,9 @@ struct PhotoInfoPanel: View {
     let item: PhotoStackItem
     /// Nil while still being read from the file.
     let details: PhotoDetails?
+    /// The rows to the photo's owners; without the one the viewer was
+    /// opened from (`PhotoStack.isOrigin`), which would only close it.
+    let links: [PhotoContextLink]
     var onOpenLink: (PhotoContextLink) -> Void = { _ in }
 
     private var takenAt: Date {
@@ -24,8 +27,8 @@ struct PhotoInfoPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: AppSpacing.lg) {
             header
-            if !item.links.isEmpty {
-                AppCard { links }
+            if !links.isEmpty {
+                AppCard { linkRows }
             }
             if let details {
                 if !cameraValues(details).isEmpty || details.cameraModel != nil {
@@ -63,9 +66,9 @@ struct PhotoInfoPanel: View {
         .accessibilityAddTraits(.isHeader)
     }
 
-    private var links: some View {
+    private var linkRows: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
-            ForEach(Array(item.links.enumerated()), id: \.element) { index, link in
+            ForEach(Array(links.enumerated()), id: \.element) { index, link in
                 if index > 0 { Divider() }
                 PhotoContextLinkRow(link: link) { onOpenLink(link) }
             }
@@ -269,6 +272,6 @@ enum PhotoContextLinkStyle {
 /// viewer can skip the panel while only its own state changes.
 extension PhotoInfoPanel: Equatable {
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.item == rhs.item && lhs.details == rhs.details
+        lhs.item == rhs.item && lhs.details == rhs.details && lhs.links == rhs.links
     }
 }

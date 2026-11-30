@@ -319,7 +319,11 @@ struct PhotoViewerScreen: View {
     /// frame) does not evaluate the panel again. Hidden from VoiceOver
     /// while it is not on screen.
     private func infoPanel(_ item: PhotoStackItem, accessible: Bool) -> some View {
-        PhotoInfoPanel(item: item, details: details[item.id]) { link in
+        PhotoInfoPanel(
+            item: item,
+            details: details[item.id],
+            links: item.links.filter { !stack.isOrigin($0) }
+        ) { link in
             closeRequest = CloseRequest(link: link)
         }
         .equatable()

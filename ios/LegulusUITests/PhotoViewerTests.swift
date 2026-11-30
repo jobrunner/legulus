@@ -105,6 +105,11 @@ final class PhotoViewerTests: XCTestCase {
         let infoPage = app.scrollViews["photoInfoPage"]
         XCTAssertTrue(waitForHittable(infoPage), "Detailseite rastet nicht ein")
         attachScreenshot(app, "viewer-info")
+        // Aus der Probe geöffnet führt keine Zeile zurück in dieselbe Probe.
+        XCTAssertFalse(
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Probe,'")).firstMatch.exists,
+            "Die Details verlinken auf die Probe, aus der der Viewer kommt"
+        )
         // Foto und Details scrollen als eine Seite.
         let fileSection = infoPage.staticTexts.matching(NSPredicate(format: "label ==[c] 'Datei'")).firstMatch
         let before = fileSection.frame.minY
