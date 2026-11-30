@@ -58,6 +58,12 @@ final class PhotoViewerTests: XCTestCase {
             XCTAssertTrue(screen.contains(button.frame), "„\(label)“ ragt bei AX5 über den Bildschirm: \(button.frame)")
         }
         XCTAssertTrue(app.buttons["Löschen"].isHittable, "„Löschen“ ist bei AX5 nicht antippbar")
+        // Das Datum passt bei AX-Größen nicht neben den Zurück-Knopf; es
+        // steht dann nur in den Details.
+        XCTAssertFalse(
+            app.descendants(matching: .any)["photoViewerTitle"].exists,
+            "Titel erscheint bei AX5, obwohl er nicht passt"
+        )
     }
 
     // MARK: - steps

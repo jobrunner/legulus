@@ -35,6 +35,7 @@ struct PhotoViewerChrome: View {
     /// Width of one symbol inside the middle pill.
     @ScaledMetric(relativeTo: .title2) private var pillSlotWidth = PhotoViewerMetrics.pillSlotWidth
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private func stripAnimation(_ base: Animation) -> Animation? {
@@ -53,7 +54,10 @@ struct PhotoViewerChrome: View {
 
     private var topBar: some View {
         ZStack {
-            if showsTitle, let takenAt {
+            // At accessibility text sizes the date no longer fits between
+            // the back button and the edge (it broke character by
+            // character into the photo); it stays in the info panel.
+            if showsTitle, !dynamicTypeSize.isAccessibilitySize, let takenAt {
                 title(takenAt)
                     .padding(.horizontal, barButtonSize + AppSpacing.lg)
             }
