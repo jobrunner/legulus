@@ -104,6 +104,20 @@ enum AppColor {
     /// camera. The icons differ in shape as well, never by colour alone.
     static let cameraActive = Color(uiColor: .systemYellow)
 
+    /// Backdrop of the photo viewer after a tap (photo alone, no bars):
+    /// black in Light and Dark, as in Apple Photos, so the photo's own
+    /// colours stand out.
+    static let photoViewerBackdrop = Color.black
+    /// Round buttons laid over a photo (the photo viewer's link to the
+    /// sample): a light dark tint over a blur (`.ultraThinMaterial` in
+    /// Dark), a white symbol and a fine white ring. The blur keeps the
+    /// symbol readable on busy photos without darkening them much.
+    static let photoOverlayScrim = Color.black.opacity(0.15)
+    /// The same with Increase Contrast: clearly darker.
+    static let photoOverlayScrimIncreased = Color.black.opacity(0.45)
+    static let photoOverlaySymbol = Color.white
+    static let photoOverlayRing = Color.white.opacity(0.35)
+
     // MARK: - Text
 
     /// Default body text colour. Black/white per scheme.

@@ -23,6 +23,8 @@ Status-Legende: `pending` · `in progress` · `done` · `blocked`
 
 **Phase K (Foto-View: Vollbild, Fokus fest/Makro, Blitz mit LED, Galerie, Zoomrad, gestartet 2026-11-24): in progress.** Design freigegeben, Plan in Arbeit, siehe Abschnitt „Phase K“.
 
+**Phase F (Foto-Viewer wie Apple Fotos, gestartet 2026-11-28): von Jo am Gerät getestet, Pull Request gegen `main` offen (Branch `feat/photo-viewer`).** Siehe Abschnitt „Phase F“.
+
 ---
 
 ## Phase 0 – Bootstrap
@@ -1305,3 +1307,24 @@ Die Serienkamera aus Phase S wird zur allgemeinen Foto-View. Jetzt nur für das 
 - [ ] PR 3 – Objektivknöpfe und Zoomrad
 
 Gerätetest durch Jo auf iPhone 14 Pro. Beim ersten Gerätetest prüfen, ob die virtuelle Kamera eine feste Linsenposition erlaubt (sonst Objektivwechsel mit kurzem Schwarzbild, wie im Design).
+
+## Phase F – Foto-Viewer
+
+**Status: von Jo am Gerät getestet, Pull Request gegen `main` offen** (gestartet 2026-11-28; Branch `feat/photo-viewer`)
+
+Ein Tap auf ein Foto öffnet es groß auf schwarzem Grund, wie in Apple Fotos: seitlich blättern durch einen Stack (ohne Umlauf), Pinch- und Doppeltap-Zoom, Tap blendet die Leisten aus, nach unten wischen schließt mit Zoom zurück in die Kachel, nach oben wischen zeigt die Metadaten. Einstiege: Fotoliste (Stack = alle Fotos, Chip „Probe …“ auf dem Foto) und Foto-Streifen der Probe (Stack = Fotos der Probe). Deployment-Target dafür auf iOS 18.
+
+- [x] Foto-Stack und Foto-Details aus EXIF (Unit-Tests)
+- [x] Viewer mit Zoom-Übergang, Paging, Zoom, Info-Bereich
+- [x] Einstiege Fotoliste und Sample-Editor (UI-Test `PhotoViewerTests`)
+- [x] Viewer als eigenes Fenster über der Liste mit eigener Zoom-Animation (keine privaten APIs, kein weißer Zwischenbildschirm)
+- [x] Feinschliff nach Jos Test: helle Startansicht mit Filmstreifen und Werkzeugleiste (Teilen und Favorit als Platzhalter, Info, Löschen mit Rückfrage), Tap für Schwarz, Zusammenkneifen schließt, runde Ecken im Rückflug, Leisten erscheinen mit dem Öffnen
+- [ ] Jo entscheidet nach dem Ausprobieren: Zuordnungs-Link als Chip auf dem Foto oder als Zeilen im Info-Bereich (beides ist eingebaut)
+- [x] Feinschliff bis 2026-11-29: Filmstreifen „atmet“, Info-Seite scrollt als Ganzes mit gepinntem Foto, Werkzeugleiste als Pills, Probe-Knopf (Reagenzglas) unten rechts im Foto, Foto passt in den Bereich über dem Filmstreifen (Stand: Commit `0da6c9b`, Details in der Design-Notiz)
+- [x] Feinschliff 2026-11-29 (nach Jos Videos): Foto wieder senkrecht in der Bildschirmmitte wie in Apple Fotos (eine Platzierungsregel `PhotoViewerGeometry.placed` für Pager, Flüge und Probe-Knopf; der Bereich beginnt unter der oberen Leiste), Probe-Knopf heller (Weichzeichner plus leichte Abdunklung, kräftiger bei „Kontrast erhöhen“), Rückweg ohne Aussetzer der Leisten (nur noch über Opazität ein- und ausgeblendet), schnellere Rückflug-Feder `AppMotion.photoZoomBack`, Statusleiste bleibt beim Schließen stehen, kein Blinken der Kachel nach der Landung; Details per Knopf und Geste ohne Stocken (Ursache per Instruments-Traces vom Gerät: 40–60 ms Aufbau und Textlayout des Info-Panels bei jedem Wechsel; jetzt bleiben Panel-Ebene und Scroll-Seite versteckt gebaut, sobald der Pager 300 ms auf einem Foto ruht; offen: Gerätetest und VoiceOver-Durchgang, ob das versteckte Panel übersprungen wird); Gesten enden ohne Rückfedern: Herunterziehen der Detailseite übergibt nahtlos an die Ebenen (`infoPull`), Gesten-Enden laufen mit der Fingergeschwindigkeit weiter (`AppMotion.swipeFinish`, ohne Überschwingen) und ohne 12-pt-Sprung beim Einrasten (animierte Ebene legt das Panel aus wie die Scroll-Seite)
+- [x] Titel mit numerischem Datum nach Locale (ausgeschriebener Monat brach auf zwei Zeilen um)
+- [x] Zoom wie Apple Fotos: Grenze aus der Datei (ein Dateipixel = 6 Gerätepixel bei vollem Zoom, mindestens 4×; am iPhone 14 Pro gegen Apple Fotos abgeglichen), beim Hineinzoomen volle Auflösung nachgeladen (höchstens 4608 px, 12 MP also ganz); 48-MP-Fotos kommen dabei auf etwa 16 MP, gekacheltes Laden wäre der nächste Schritt
+- [x] Gerätetest durch Jo; Fotos höher als 3:4 behalten schmale Seitenränder (Jo: passt so)
+- [ ] Speicherung und Format der Foto-Metadaten (eigene Anforderung)
+- [ ] Teilen und Favorit (eigene Anforderungen; Favorit braucht Feld im Backend)
+- [ ] Weitere Stacks: Exkursion, Specimen, Fundort, Pflanzenplot

@@ -282,43 +282,20 @@ final class SampleEditorViewModel: ObservableObject {
     ///     have arrived without its answer — a tombstone with the client
     ///     uuid lets the sync look the record up
     ///   - its sample was never pushed: nothing to do
-    private func serverDelete(for photo: LocalPhoto) -> PendingMutation? {
-        var entityID: String?
-        var payload = Data("{}".utf8)
-        if let backendID = photo.backendId, !backendID.isEmpty {
-            entityID = backendID
-        } else {
-            let sampleOnServer = !((try? store.fetchById(photo.sampleId))?.backendId ?? "").isEmpty
-            guard sampleOnServer,
-                  let tombstone = try? JSONEncoder().encode(PhotoDeletePayload(clientUUID: photo.clientUuid))
-            else { return nil }
-            payload = tombstone
-        }
-        return PendingMutation(
-            id: UUID().uuidString, entityType: .samplePhoto, entityId: entityID, op: .delete,
-            payloadJson: payload, createdAt: Date(), attempts: 0, lastAttemptAt: nil, lastError: nil
-        )
-    }
-
-    /// Deletes a photo: row and file right away. A photo that is already
-    /// on the server is removed there through the outbox (works
-    /// offline); one that was never uploaded leaves nothing to do.
-    func deletePhoto(id: String) {
-        // Read the row afresh: the sync may have set its backend id
-        // since `savedPhotos` was loaded.
-        guard let photo = (try? photoStore.fetchBySample(sampleID))?.first(where: { $0.id == id }) else { return }
+    /// Deletes a photo (`PhotoDeletion`). False when that failed;
+    /// `saveError` then says so.
+    @discardableResult
+    func deletePhoto(id: String) -> Bool {
         do {
-            // Row and server mutation in one transaction, the file after
-            // the commit (like `LocalSampleStore.deleteSample`).
-            try photoStore.delete(id: photo.id, queueing: serverDelete(for: photo))
+            try PhotoDeletion(photos: photoStore, samples: store).delete(photoID: id, sampleID: sampleID)
         } catch {
             Log.persistence.error("photo delete failed: \(error.localizedDescription)")
             saveError = "Das Foto konnte nicht gelöscht werden."
-            return
+            return false
         }
-        PhotoStorage.delete(relativePath: photo.localPath)
         savedPhotos = (try? photoStore.fetchBySample(sampleID)) ?? []
         sync.kick()
+        return true
     }
 
     // MARK: - marked toggle

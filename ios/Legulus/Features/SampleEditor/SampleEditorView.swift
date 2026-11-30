@@ -71,6 +71,11 @@ private struct SampleEditorContent: View {
     @State private var showingPicker = false
     /// Photo the delete confirmation is open for.
     @State private var photoToDelete: String?
+    /// The photo viewer opened from the strip.
+    @State private var photoViewerRequest: PhotoViewerRequest?
+    /// Photo on screen in the viewer; the strip scrolls it into view so
+    /// closing flies back into its thumbnail.
+    @State private var photoViewerFocus: String?
     @FocusState private var notesFocused: Bool
     @FocusState private var codeFocused: Bool
 
@@ -263,6 +268,11 @@ private struct SampleEditorContent: View {
                 showingPicker = false
             }
             .ignoresSafeArea()
+        }
+        .photoViewer($photoViewerRequest) { id in
+            photoViewerFocus = id
+        } onDelete: { item in
+            viewModel.deletePhoto(id: item.id)
         }
         .confirmationDialog("Foto löschen?", isPresented: deletePromptBinding, titleVisibility: .visible) {
             Button("Löschen", role: .destructive) {
@@ -551,27 +561,53 @@ private struct SampleEditorContent: View {
     }
 
     private var photoStrip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: AppSpacing.sm) {
-                ForEach(Array(viewModel.savedPhotos.enumerated()), id: \.element.id) { index, photo in
-                    SavedPhotoThumbnail(
-                        relativePath: photo.localPath,
-                        size: thumbSize,
-                        label: "Foto \(index + 1) von \(viewModel.savedPhotos.count)"
-                    )
-                    // Deleting is offered twice, never by a hidden
-                    // gesture alone: context menu and VoiceOver action.
-                    .contextMenu {
-                        Button(role: .destructive) {
-                            photoToDelete = photo.id
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: AppSpacing.sm) {
+                    ForEach(Array(viewModel.savedPhotos.enumerated()), id: \.element.id) { index, photo in
+                        Button {
+                            openPhotoViewer(at: photo)
                         } label: {
-                            Label("Löschen", systemImage: "trash")
+                            SavedPhotoThumbnail(
+                                photoID: photo.id,
+                                relativePath: photo.localPath,
+                                size: thumbSize,
+                                label: "Foto \(index + 1) von \(viewModel.savedPhotos.count)"
+                            )
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityHint("Öffnet das Foto")
+                        .id(photo.id)
+                        // Deleting is offered twice, never by a hidden
+                        // gesture alone: context menu and VoiceOver action.
+                        .contextMenu {
+                            Button(role: .destructive) {
+                                photoToDelete = photo.id
+                            } label: {
+                                Label("Löschen", systemImage: "trash")
+                            }
+                        }
+                        .accessibilityAction(named: "Löschen") { photoToDelete = photo.id }
                     }
-                    .accessibilityAction(named: "Löschen") { photoToDelete = photo.id }
                 }
             }
+            .onChange(of: photoViewerFocus) { _, id in
+                if let id { proxy.scrollTo(id) }
+            }
         }
+    }
+
+    /// Pushes the photo viewer with all photos of this sample.
+    private func openPhotoViewer(at photo: LocalPhoto) {
+        notesFocused = false
+        codeFocused = false
+        let stack = PhotoStackBuilder(
+            photos: container.photos,
+            samples: container.store,
+            fieldtrips: container.fieldtrips
+        ).sample(photo.sampleId)
+        photoViewerRequest = PhotoViewerRequest(stack: stack, startPhotoID: photo.id)
     }
 
     private var deletePromptBinding: Binding<Bool> {
@@ -984,6 +1020,7 @@ private struct SampleEditorContent: View {
 /// decoding (`PhotoStorage.thumbnail`), so a strip of full-resolution
 /// photos stays light.
 private struct SavedPhotoThumbnail: View {
+    let photoID: String
     let relativePath: String
     let size: CGFloat
     let label: String
@@ -1007,6 +1044,7 @@ private struct SavedPhotoThumbnail: View {
         .accessibilityElement()
         .accessibilityLabel(label)
         .accessibilityAddTraits(.isImage)
+        .photoViewerSource(id: photoID, image: image, cornerRadius: AppRadius.md)
         .task(id: relativePath) { await load() }
     }
 

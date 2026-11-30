@@ -26,6 +26,10 @@ enum AppFont {
     // MARK: - Body
 
     static let headline = Font.headline
+    /// Symbols in bars and floating buttons (back, toolbar pills): the
+    /// size of the system's floating bar symbols, scaling with Dynamic
+    /// Type.
+    static let barIcon = Font.title2
     /// A single prominent measurement, e.g. the temperature in the
     /// sample's weather card.
     static let valueLarge = Font.title.weight(.semibold)

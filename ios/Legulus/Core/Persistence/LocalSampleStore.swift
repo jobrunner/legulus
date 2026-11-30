@@ -368,6 +368,14 @@ final class LocalSampleStore {
         }
     }
 
+    /// Several samples by id in one read; unknown ids are left out.
+    func fetchByIds(_ ids: Set<String>) throws -> [LocalSample] {
+        guard !ids.isEmpty else { return [] }
+        return try database.reader.read { db in
+            try LocalSample.fetchAll(db, keys: Array(ids))
+        }
+    }
+
     /// Samples belonging to the given fieldtrip id. Only rows that
     /// have already been synced are returned (the fieldtrip column
     /// is set after the SyncRunner round-trip).

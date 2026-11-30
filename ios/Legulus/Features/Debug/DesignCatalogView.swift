@@ -46,6 +46,15 @@
                             }
                         }
                     }
+                    NavigationLink("TestTubeIcon") {
+                        CatalogPage {
+                            HStack(spacing: AppSpacing.lg) {
+                                TestTubeIcon().frame(width: 24, height: 24)
+                                TestTubeIcon(fillLevel: 0.6).frame(width: 44, height: 44)
+                                    .foregroundStyle(AppColor.brandPrimaryText)
+                            }
+                        }
+                    }
                     NavigationLink("AppChipStyle") {
                         CatalogPage {
                             HStack(spacing: AppSpacing.sm) {
@@ -153,6 +162,11 @@
                 .init(name: "cameraScrimStrong", color: AppColor.cameraScrimStrong),
                 .init(name: "cameraScrimText", color: AppColor.cameraScrimText),
                 .init(name: "cameraActive", color: AppColor.cameraActive),
+                .init(name: "photoViewerBackdrop", color: AppColor.photoViewerBackdrop),
+                .init(name: "photoOverlayScrim", color: AppColor.photoOverlayScrim),
+                .init(name: "photoOverlayScrimIncreased", color: AppColor.photoOverlayScrimIncreased),
+                .init(name: "photoOverlaySymbol", color: AppColor.photoOverlaySymbol),
+                .init(name: "photoOverlayRing", color: AppColor.photoOverlayRing),
                 .init(name: "separator", color: AppColor.separator),
                 .init(name: "outlineSubtle", color: AppColor.outlineSubtle)
             ]
@@ -287,6 +301,7 @@
             .init(name: "sectionTitle", font: AppFont.sectionTitle),
             .init(name: "sectionHeading", font: AppFont.sectionHeading),
             .init(name: "headline", font: AppFont.headline),
+            .init(name: "barIcon", font: AppFont.barIcon),
             .init(name: "body", font: AppFont.body),
             .init(name: "bodyEmphasized", font: AppFont.bodyEmphasized),
             .init(name: "callout", font: AppFont.callout),
@@ -348,7 +363,15 @@
         }
 
         private var motions: [(String, Animation)] {
-            [("fast", AppMotion.fast), ("base", AppMotion.base), ("slow", AppMotion.slow), ("spring", AppMotion.spring)]
+            [
+                ("fast", AppMotion.fast),
+                ("base", AppMotion.base),
+                ("slow", AppMotion.slow),
+                ("spring", AppMotion.spring),
+                ("photoZoom", AppMotion.photoZoom),
+                ("photoZoomBack", AppMotion.photoZoomBack),
+                ("swipeFinish", AppMotion.swipeFinish(initialVelocity: 0))
+            ]
         }
     }
 
@@ -371,7 +394,7 @@
         }
 
         private var items: [(String, AppShadow)] {
-            [("card", .card), ("elevated", .elevated)]
+            [("card", .card), ("elevated", .elevated), ("floating", .floating)]
         }
     }
 
