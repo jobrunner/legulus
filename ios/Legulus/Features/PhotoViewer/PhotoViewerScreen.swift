@@ -65,6 +65,15 @@ struct PhotoViewerScreen: View {
     @State var infoAnimating = false
     /// The photo on screen is zoomed in (reported by its page only).
     @State var zoomed = false
+    /// Where the zoomed photo lies right now, so the flight back starts
+    /// from the visible crop. A plain box, not observed: it changes with
+    /// every frame of a pan and must not re-render the viewer.
+    @State var zoomedPhoto = ZoomedPhotoFrame()
+
+    final class ZoomedPhotoFrame {
+        /// Window coordinates; nil while the photo is at its fitted size.
+        var frame: CGRect?
+    }
     /// Finger travel of the running vertical swipe, negative height = up.
     @State var drag: CGSize = .zero
     /// Size relative to the fitted photo while pinched in below it.
@@ -371,6 +380,7 @@ struct PhotoViewerScreen: View {
             // Only the photo on screen decides: a page left zoomed must not
             // lock paging for the next one.
             onZoomChange: { if item.id == currentItem?.id { zoomed = $0 } },
+            onZoomedFrame: { if item.id == currentItem?.id { zoomedPhoto.frame = $0 } },
             onSingleTap: handleTap,
             onVerticalPan: { drag = $0 },
             onVerticalPanEnded: { translation, velocity in

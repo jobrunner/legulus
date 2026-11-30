@@ -24,6 +24,7 @@ struct PhotoViewerPage: View {
     var onLink: (PhotoContextLink) -> Void
     var onLoaded: (UIImage) -> Void
     var onZoomChange: (Bool) -> Void
+    var onZoomedFrame: (CGRect?) -> Void
     var onSingleTap: () -> Void
     var onVerticalPan: (CGSize) -> Void
     var onVerticalPanEnded: (CGSize, CGPoint) -> Void
@@ -65,6 +66,7 @@ struct PhotoViewerPage: View {
                 detailImage: detail,
                 sourceLongEdge: sourceLongEdge,
                 isCurrent: isCurrent,
+                onZoomedFrame: onZoomedFrame,
                 onZoomChange: { zoomed in
                     onZoomChange(zoomed)
                     if zoomed { loadDetail() } else { dropDetail() }

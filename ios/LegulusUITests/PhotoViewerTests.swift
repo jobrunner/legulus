@@ -64,6 +64,17 @@ final class PhotoViewerTests: XCTestCase {
             app.descendants(matching: .any)["photoViewerTitle"].exists,
             "Titel erscheint bei AX5, obwohl er nicht passt"
         )
+
+        // Aufräumen: Die Test-Instanz wird nur einmal pro Lauf neu
+        // aufgesetzt, und der andere Test zählt die Fotos der Liste.
+        // Nebenbei: „Löschen“ ist auch bei AX5 bedienbar.
+        app.buttons["Löschen"].tap()
+        let confirm = app.sheets.buttons["Löschen"].exists
+            ? app.sheets.buttons["Löschen"]
+            : app.buttons.matching(NSPredicate(format: "label == 'Löschen'")).element(boundBy: 1)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Rückfrage zum Löschen fehlt bei AX5")
+        confirm.tap()
+        XCTAssertTrue(app.images["Foto 1 von 1"].waitForNonExistence(timeout: 5), "Letztes Foto gelöscht, Viewer bleibt offen")
     }
 
     // MARK: - steps
@@ -203,6 +214,13 @@ final class PhotoViewerTests: XCTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: 5), "Fotoliste reagiert nach dem Schließen nicht")
         app.buttons["Zurück"].tap()
         XCTAssertTrue(first.waitForNonExistence(timeout: 5), "„Zurück“ schließt den Viewer nicht")
+
+        // Gezoomt schließt „Zurück“ ebenso; der Flug startet am Ausschnitt.
+        tile.tap()
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        first.pinch(withScale: 3, velocity: 2)
+        app.buttons["Zurück"].tap()
+        XCTAssertTrue(first.waitForNonExistence(timeout: 5), "„Zurück“ schließt den gezoomten Viewer nicht")
 
         // Zusammenkneifen schließt wie Wischen nach unten.
         tile.tap()

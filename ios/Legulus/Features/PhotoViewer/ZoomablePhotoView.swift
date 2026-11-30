@@ -34,6 +34,9 @@ struct ZoomablePhotoView: UIViewRepresentable {
     /// False once the pager shows another photo: this one goes back to
     /// its fitted size, as in Apple Photos.
     var isCurrent = true
+    /// Where the zoomed photo lies, in window coordinates, after every
+    /// zoom or pan; nil once it is back at its fitted size.
+    var onZoomedFrame: (CGRect?) -> Void = { _ in }
     /// Called when the zoom crosses the unzoomed state, true = zoomed.
     var onZoomChange: (Bool) -> Void = { _ in }
     var onSingleTap: () -> Void = {}
@@ -192,6 +195,19 @@ final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
             reportedZoomed = zoomed
             callbacks?.onZoomChange(zoomed)
         }
+        reportZoomedFrame()
+    }
+
+    func scrollViewDidScroll(_: UIScrollView) {
+        reportZoomedFrame()
+    }
+
+    private func reportZoomedFrame() {
+        guard reportedZoomed else {
+            callbacks?.onZoomedFrame(nil)
+            return
+        }
+        callbacks?.onZoomedFrame(imageView.convert(imageView.bounds, to: nil))
     }
 
     // MARK: - UIGestureRecognizerDelegate

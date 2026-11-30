@@ -46,6 +46,9 @@ extension PhotoViewerScreen {
         let start: CGRect
         if infoInvolved {
             start = infoPhoto(layout)?.frame ?? .zero
+        } else if zoomed, let frame = zoomedPhoto.frame {
+            // Zoomed in: from the crop on screen, not from the whole photo.
+            start = layout.local(frame)
         } else {
             // Pinched in and shrunk by the swipe, both around the middle of
             // the screen, then moved by the swipe.
