@@ -52,6 +52,9 @@ struct PhotoViewerPage: View {
     /// The photo at (nearly) full resolution, only while zoomed in.
     @State private var detail: UIImage?
     @State private var detailTask: Task<Void, Never>?
+    /// Counts detail loads; a load only finishes its own, never a newer
+    /// one started after a zoom out and back in.
+    @State private var detailGeneration = 0
 
     /// Long edge of the picture loaded for zooming in. Covers a 12 MP
     /// photo (4032 px) whole; a 48 MP photo comes in at about 16 MP
@@ -157,6 +160,9 @@ struct PhotoViewerPage: View {
         let (loaded, longEdge) = await Task.detached(priority: .userInitiated) {
             (PhotoStorage.thumbnail(relativePath: path, maxPixel: pixels), PhotoStorage.longEdge(relativePath: path))
         }.value
+        // The page may have moved away while decoding (`release` ran in
+        // the meantime): a late picture must not come back in.
+        guard !Task.isCancelled else { return }
         sourceLongEdge = longEdge
         if let loaded {
             image = loaded
@@ -174,11 +180,14 @@ struct PhotoViewerPage: View {
         let target = min(sourceLongEdge, Self.detailMaxPixel)
         guard target > max(image.size.width, image.size.height) * image.scale else { return }
         let path = item.photo.localPath
+        detailGeneration += 1
+        let generation = detailGeneration
         detailTask = Task {
             let loaded = await Task.detached(priority: .userInitiated) {
                 PhotoStorage.thumbnail(relativePath: path, maxPixel: target)
             }.value
-            if !Task.isCancelled { detail = loaded }
+            guard generation == detailGeneration, !Task.isCancelled else { return }
+            detail = loaded
             detailTask = nil
         }
     }
@@ -187,6 +196,7 @@ struct PhotoViewerPage: View {
     private func dropDetail() {
         detailTask?.cancel()
         detailTask = nil
+        detailGeneration += 1
         detail = nil
     }
 }
