@@ -74,7 +74,11 @@ struct PhotoViewerScreen: View {
     /// stay with it even if the filmstrip is still rolling to another.
     @State var deleteTarget: PhotoStackItem?
     @State private var details: [String: PhotoDetails] = [:]
-    /// Large pictures the pages have decoded, for the flight back.
+    /// Large pictures the pages have decoded, for the flight back and the
+    /// photo above the info panel: only the photo on screen and its two
+    /// neighbours (`keepImagesNearCurrent`). Each one is about 27 MB
+    /// decoded; kept for every photo visited they added up to hundreds of
+    /// MB in a large stack.
     @State var pageImages: [String: UIImage] = [:]
     /// A close asked for from outside the stage (bars, escape): the stage
     /// knows the geometry and runs the flight.
@@ -173,6 +177,7 @@ struct PhotoViewerScreen: View {
         }
         .onChange(of: currentID) { _, id in
             if let id { onCurrentChange(id) }
+            keepImagesNearCurrent()
         }
         .confirmationDialog(
             "Foto löschen?",
@@ -351,7 +356,10 @@ struct PhotoViewerScreen: View {
             link: stack.overlayLink(for: item),
             showsLink: showsLink,
             onLink: { closeRequest = CloseRequest(link: $0) },
-            onLoaded: { pageImages[item.id] = $0 },
+            onLoaded: {
+                pageImages[item.id] = $0
+                keepImagesNearCurrent()
+            },
             onZoomChange: { zoomed = $0 },
             onSingleTap: handleTap,
             onVerticalPan: { drag = $0 },
@@ -380,6 +388,13 @@ struct PhotoViewerScreen: View {
     }
 
     // MARK: - loading
+
+    /// Drops the large pictures of photos more than one page away.
+    private func keepImagesNearCurrent() {
+        guard let current = currentItem, let index = stack.items.firstIndex(of: current) else { return }
+        let near = Set(stack.items[max(index - 1, 0) ... min(index + 1, stack.items.count - 1)].map(\.id))
+        pageImages = pageImages.filter { near.contains($0.key) }
+    }
 
     private func loadDetails() async {
         guard let item = currentItem, details[item.id] == nil else { return }

@@ -75,6 +75,9 @@ struct PhotoViewerPage: View {
         .overlay { linkButton }
         .animation(AppMotion.respecting(AppMotion.fast, reduceMotion: reduceMotion), value: showsLink)
         .task(id: item.id) { await load() }
+        // The viewer keeps large pictures only near the photo on screen;
+        // a page coming back into view reports its picture again.
+        .onAppear { if let image { onLoaded(image) } }
     }
 
     /// In the photo's lower right corner, inside the photo.
