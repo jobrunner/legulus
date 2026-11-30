@@ -78,7 +78,7 @@ struct PhotoViewerChrome: View {
 
     private func title(_ date: Date) -> some View {
         VStack(spacing: 0) {
-            Text(date.formatted(.dateTime.day().month(.wide).year()))
+            Text(date.formatted(date: .numeric, time: .omitted))
                 .font(AppFont.bodyEmphasized)
             Text(date.formatted(.dateTime.hour().minute()))
                 .font(AppFont.caption)
