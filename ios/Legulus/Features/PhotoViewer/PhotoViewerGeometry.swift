@@ -38,6 +38,25 @@ enum PhotoViewerGeometry {
         min(max(bounds.midY - height / 2, room.minY), room.maxY - height)
     }
 
+    /// Top of the photo in the zoomable view, `height` tall (fitted or
+    /// zoomed in): by `placedTop` while it fits `room`, centred in
+    /// `bounds` once it is larger.
+    ///
+    /// A photo fitted to the room's height (a narrow portrait) comes out
+    /// a rounding error taller than the room for some sizes
+    /// (`h * (room / h)`); it still fits. Compared exactly it was centred
+    /// on the screen and reached into the filmstrip.
+    static func contentTop(height: CGFloat, in room: CGRect, centredIn bounds: CGRect) -> CGFloat {
+        if height <= room.height + fitTolerance {
+            placedTop(height: height, in: room, centredIn: bounds)
+        } else {
+            max(bounds.minY, bounds.midY - height / 2)
+        }
+    }
+
+    /// Far above rounding errors, far below a device pixel.
+    private static let fitTolerance: CGFloat = 0.01
+
     /// Where `rect` ends up after `.scaleEffect(scale)` around `center`
     /// followed by `.offset(offset)`: the photo as it is on screen
     /// during a swipe.

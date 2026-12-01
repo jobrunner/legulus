@@ -329,21 +329,17 @@ final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
     }
 
     /// Places the image while it fits the fit area (also slightly zoomed)
-    /// by the rule of the flights and the link on the photo
-    /// (`PhotoViewerGeometry.placedTop`); centred in the bounds while it
-    /// is larger than the area but smaller than the bounds.
+    /// by the rule of the flights and the link on the photo; centred in
+    /// the bounds while it is larger than the area but smaller than the
+    /// bounds (`PhotoViewerGeometry.contentTop`).
     private func centerContent() {
         let area = fitArea
         let horizontal = max(0, (bounds.width - contentSize.width) / 2)
-        let top: CGFloat = if contentSize.height <= area.height {
-            PhotoViewerGeometry.placedTop(
-                height: contentSize.height,
-                in: area,
-                centredIn: CGRect(origin: .zero, size: bounds.size)
-            )
-        } else {
-            max(0, (bounds.height - contentSize.height) / 2)
-        }
+        let top = PhotoViewerGeometry.contentTop(
+            height: contentSize.height,
+            in: area,
+            centredIn: CGRect(origin: .zero, size: bounds.size)
+        )
         let bottom = max(0, bounds.height - top - contentSize.height)
         contentInset = UIEdgeInsets(top: top, left: horizontal, bottom: bottom, right: horizontal)
         // A change of insets leaves the offset alone; unzoomed the photo
