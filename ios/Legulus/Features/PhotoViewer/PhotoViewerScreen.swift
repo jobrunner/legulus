@@ -91,6 +91,9 @@ struct PhotoViewerScreen: View {
     /// decoded; kept for every photo visited they added up to hundreds of
     /// MB in a large stack.
     @State var pageImages: [String: UIImage] = [:]
+    /// Pixel sizes of the photo files, as the pages read them: flights,
+    /// info photo and pages fit the photo with the same, exact shape.
+    @State var sourceSizes: [String: CGSize] = [:]
     /// A close asked for from outside the stage (bars, escape): the stage
     /// knows the geometry and runs the flight.
     @State private var closeRequest: CloseRequest?
@@ -382,6 +385,7 @@ struct PhotoViewerScreen: View {
                 pageImages[item.id] = image
                 keepImagesNearCurrent()
             },
+            onSourceSize: { sourceSizes[item.id] = $0 },
             // Only the photo on screen decides: a page left zoomed must not
             // lock paging for the next one.
             onZoomChange: { if item.id == currentItem?.id { zoomed = $0 } },

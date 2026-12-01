@@ -43,6 +43,29 @@ final class PhotoViewerGeometryTests: XCTestCase {
         XCTAssertEqual(rect, CGRect(x: 60, y: 100, width: 280, height: 560))
     }
 
+    func testContentTop_FitsInRoom_PlacedLikeTheFlight() {
+        XCTAssertEqual(PhotoViewerGeometry.contentTop(height: 300, in: room, centredIn: screen), 250)
+    }
+
+    func testContentTop_NarrowPhotoRoundedAboveRoomHeight_StaysInTheRoom() {
+        // 80 × 300 auf 509 Höhe skaliert ergibt 509.00000000000006: das
+        // Foto füllt den Raum und darf nicht auf die Bildschirmmitte
+        // (145.5) rutschen, sonst ragt es in den Filmstreifen.
+        let narrowRoom = CGRect(x: 0, y: 100, width: 400, height: 509)
+        let fitted = PhotoViewerGeometry.fitted(CGSize(width: 80, height: 300), in: narrowRoom)
+        XCTAssertGreaterThan(fitted.height, narrowRoom.height)
+        let top = PhotoViewerGeometry.contentTop(height: fitted.height, in: narrowRoom, centredIn: screen)
+        XCTAssertEqual(top, 100, accuracy: 0.001)
+    }
+
+    func testContentTop_ZoomedBeyondRoom_CentredOnTheScreen() {
+        XCTAssertEqual(PhotoViewerGeometry.contentTop(height: 700, in: room, centredIn: screen), 50)
+    }
+
+    func testContentTop_ZoomedBeyondScreen_StartsAtTheTop() {
+        XCTAssertEqual(PhotoViewerGeometry.contentTop(height: 1200, in: room, centredIn: screen), 0)
+    }
+
     func testMaximumZoom_OneSourcePixelBecomesSixDevicePixels() {
         // 4032 px lang, eingepasst 524 pt bei 3× = 1572 Gerätepixel:
         // 4032 × 6 / 1572 ≈ 15,4.
@@ -65,14 +88,6 @@ final class PhotoViewerGeometryTests: XCTestCase {
         // AX5 auf 375 pt: 2 × 139 + 2 × 158 = 594 pt Knöpfe, 303 pt Platz.
         XCTAssertEqual(PhotoViewerGeometry.fittingScale(content: 594, available: 303), 303.0 / 594, accuracy: 0.0001)
         XCTAssertEqual(PhotoViewerGeometry.fittingScale(content: 594, available: -10), 0)
-    }
-
-    func testSameShape_ThumbnailAndLargePictureOfOnePhoto() {
-        // Vorschau 300 × 225 (gerundet) und großes Bild 3072 × 2304.
-        XCTAssertTrue(PhotoViewerGeometry.sameShape(CGSize(width: 300, height: 225), CGSize(width: 3072, height: 2304)))
-        XCTAssertTrue(PhotoViewerGeometry.sameShape(CGSize(width: 301, height: 225), CGSize(width: 3072, height: 2304)))
-        XCTAssertFalse(PhotoViewerGeometry.sameShape(CGSize(width: 225, height: 300), CGSize(width: 3072, height: 2304)))
-        XCTAssertFalse(PhotoViewerGeometry.sameShape(.zero, CGSize(width: 3072, height: 2304)))
     }
 
     func testDisplayed_ScalesAroundCentreThenMoves() {

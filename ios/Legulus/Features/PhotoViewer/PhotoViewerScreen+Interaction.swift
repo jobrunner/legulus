@@ -201,7 +201,7 @@ extension PhotoViewerScreen {
     func infoPhoto(_ layout: PhotoViewerLayout) -> PhotoViewerGeometry.Pinned? {
         guard let image = currentImage else { return nil }
         let pinned = PhotoViewerGeometry.pinned(
-            image.size,
+            shape(of: image),
             width: layout.size.width,
             visibleTop: safeTop,
             panelTop: restingPanelTop(layout)
@@ -251,7 +251,14 @@ extension PhotoViewerScreen {
     /// The photo on screen: in `photoRegion`, as close to the middle of
     /// the screen as it allows (`PhotoViewerGeometry.placed`).
     func fittedPhoto(_ image: UIImage, _ layout: PhotoViewerLayout) -> CGRect {
-        PhotoViewerGeometry.placed(image.size, in: photoRegion(layout), centredIn: layout.bounds)
+        PhotoViewerGeometry.placed(shape(of: image), in: photoRegion(layout), centredIn: layout.bounds)
+    }
+
+    /// The shape of the photo on screen, shown as `image`: from its file
+    /// once its page has read it, as the page fits it; until then from
+    /// the picture, as the page does too.
+    func shape(of image: UIImage) -> CGSize {
+        currentItem.flatMap { sourceSizes[$0.id] } ?? image.size
     }
 
     func fitInsets(_ layout: PhotoViewerLayout) -> UIEdgeInsets {
