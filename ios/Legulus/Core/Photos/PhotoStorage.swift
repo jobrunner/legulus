@@ -71,16 +71,24 @@ enum PhotoStorage {
         return UIImage(cgImage: image)
     }
 
-    /// Pixels on the long edge of the stored photo, from the file header
-    /// (nothing decoded); nil when the file is missing or not an image.
-    static func longEdge(relativePath: String) -> CGFloat? {
+    /// Pixel size of the stored photo, upright (EXIF orientation applied,
+    /// as `thumbnail` does), from the file header: nothing decoded. Nil
+    /// when the file is missing or not an image.
+    ///
+    /// The exact shape of the photo; previews are rounded to whole pixels
+    /// and each comes out a little off it, depending on its size.
+    static func pixelSize(relativePath: String) -> CGSize? {
         guard let url = absoluteURL(forRelative: relativePath),
               let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? Int,
               let height = properties[kCGImagePropertyPixelHeight] as? Int
         else { return nil }
-        return CGFloat(max(width, height))
+        // Orientations 5 to 8 turn the picture by a quarter.
+        let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
+        return (5 ... 8).contains(orientation)
+            ? CGSize(width: height, height: width)
+            : CGSize(width: width, height: height)
     }
 
     /// Size of the stored file in bytes; nil when it is missing.

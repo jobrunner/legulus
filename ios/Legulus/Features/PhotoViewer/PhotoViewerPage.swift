@@ -23,6 +23,9 @@ struct PhotoViewerPage: View {
     let nearCurrent: Bool
     var onLink: (PhotoContextLink) -> Void
     var onLoaded: (UIImage) -> Void
+    /// The photo's pixel size from its file (`PhotoStorage.pixelSize`):
+    /// the screen fits the flights with the same shape as the page.
+    var onSourceSize: (CGSize) -> Void
     var onZoomChange: (Bool) -> Void
     var onZoomedFrame: (CGRect?) -> Void
     var onSingleTap: () -> Void
@@ -47,8 +50,9 @@ struct PhotoViewerPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var image: UIImage?
     @State private var failed = false
-    /// Pixels on the long edge of the photo file.
-    @State private var sourceLongEdge: CGFloat?
+    /// Pixel size of the photo file, upright: the shape the photo is
+    /// fitted with, whichever picture is shown.
+    @State private var sourceSize: CGSize?
     /// The photo at (nearly) full resolution, only while zoomed in.
     @State private var detail: UIImage?
     @State private var detailTask: Task<Void, Never>?
@@ -70,7 +74,7 @@ struct PhotoViewerPage: View {
                 image: image ?? placeholder,
                 fitInsets: fitInsets,
                 detailImage: detail,
-                sourceLongEdge: sourceLongEdge,
+                sourceSize: sourceSize,
                 isCurrent: isCurrent,
                 onZoomedFrame: onZoomedFrame,
                 onZoomChange: { zoomed in
@@ -130,7 +134,7 @@ struct PhotoViewerPage: View {
     /// In the photo's lower right corner, inside the photo.
     @ViewBuilder
     private var linkButton: some View {
-        if let link, let size = (image ?? placeholder)?.size {
+        if let link, let size = sourceSize ?? (image ?? placeholder)?.size {
             GeometryReader { geo in
                 let bounds = CGRect(origin: .zero, size: geo.size)
                 let rect = PhotoViewerGeometry.placed(size, in: bounds.inset(by: fitInsets), centredIn: bounds)
@@ -160,14 +164,25 @@ struct PhotoViewerPage: View {
     private func load() async {
         guard image == nil else { return }
         let path = item.photo.localPath
+        // The header first: it takes no decoding, so the photo has its
+        // exact shape long before the large picture is there.
+        if sourceSize == nil {
+            let size = await Task.detached(priority: .userInitiated) {
+                PhotoStorage.pixelSize(relativePath: path)
+            }.value
+            guard !Task.isCancelled else { return }
+            if let size {
+                sourceSize = size
+                onSourceSize(size)
+            }
+        }
         let pixels = maxPixel
-        let (loaded, longEdge) = await Task.detached(priority: .userInitiated) {
-            (PhotoStorage.thumbnail(relativePath: path, maxPixel: pixels), PhotoStorage.longEdge(relativePath: path))
+        let loaded = await Task.detached(priority: .userInitiated) {
+            PhotoStorage.thumbnail(relativePath: path, maxPixel: pixels)
         }.value
         // The page may have moved away while decoding (`release` ran in
         // the meantime): a late picture must not come back in.
         guard !Task.isCancelled else { return }
-        sourceLongEdge = longEdge
         if let loaded {
             image = loaded
             onLoaded(loaded)
@@ -183,8 +198,8 @@ struct PhotoViewerPage: View {
     /// Zoomed in: the photo at full resolution (up to `detailMaxPixel`)
     /// once, if the file has more than the picture on screen.
     private func loadDetail() {
-        guard detail == nil, detailTask == nil, let sourceLongEdge, let image else { return }
-        let target = min(sourceLongEdge, Self.detailMaxPixel)
+        guard detail == nil, detailTask == nil, let sourceSize, let image else { return }
+        let target = min(max(sourceSize.width, sourceSize.height), Self.detailMaxPixel)
         guard target > max(image.size.width, image.size.height) * image.scale else { return }
         let path = item.photo.localPath
         detailGeneration += 1

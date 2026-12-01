@@ -28,9 +28,11 @@ struct ZoomablePhotoView: UIViewRepresentable {
     /// The same photo sharper, for zooming in: shown instead of `image`
     /// without touching the zoom; nil goes back to `image`.
     var detailImage: UIImage?
-    /// Pixels on the long edge of the photo file: sets how far it zooms
-    /// (`PhotoViewerGeometry.maximumZoom`).
-    var sourceLongEdge: CGFloat?
+    /// Pixel size of the photo file, upright (`PhotoStorage.pixelSize`):
+    /// its shape decides the fit, its long edge how far it zooms
+    /// (`PhotoViewerGeometry.maximumZoom`). Until it is known the fit
+    /// goes by `image`, whose shape is a little off (whole pixels).
+    var sourceSize: CGSize?
     /// False once the pager shows another photo: this one goes back to
     /// its fitted size, as in Apple Photos.
     var isCurrent = true
@@ -65,8 +67,8 @@ struct ZoomablePhotoView: UIViewRepresentable {
         if view.detailImage !== detailImage {
             view.detailImage = detailImage
         }
-        if view.sourceLongEdge != sourceLongEdge {
-            view.sourceLongEdge = sourceLongEdge
+        if view.sourceSize != sourceSize {
+            view.sourceSize = sourceSize
         }
         view.fitInsets = fitInsets
         if !isCurrent {
@@ -84,17 +86,12 @@ final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
 
     var callbacks: ZoomablePhotoView?
 
+    /// Always the same photo (a page per photo), sharper or blurrier:
+    /// zoom and viewport stay, a pinch already under way included.
     var image: UIImage? {
         didSet {
             imageView.image = detailImage ?? image
-            // The same photo sharper (thumbnail → large picture, or back):
-            // zoom and viewport stay, a pinch already under way included.
-            if let oldValue, let image, PhotoViewerGeometry.sameShape(oldValue.size, image.size) {
-                return
-            }
-            setZoomScale(minimumZoomScale, animated: false)
-            needsFit = true
-            setNeedsLayout()
+            refitIfShapeChanged()
         }
     }
 
@@ -104,8 +101,11 @@ final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
         }
     }
 
-    var sourceLongEdge: CGFloat? {
-        didSet { updateMaximumZoom() }
+    var sourceSize: CGSize? {
+        didSet {
+            updateMaximumZoom()
+            refitIfShapeChanged()
+        }
     }
 
     var fitInsets: UIEdgeInsets = .zero {
@@ -117,6 +117,8 @@ final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
 
     private let imageView = UIImageView()
     private var needsFit = true
+    /// The shape the photo was last fitted with.
+    private var fittedShape: CGSize?
     private var lastBoundsSize: CGSize = .zero
     private var reportedZoomed = false
     private var reportedShrink = false
@@ -174,6 +176,7 @@ final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
         if needsFit, zoomScale == minimumZoomScale {
             needsFit = false
             let fitted = fittedSize()
+            fittedShape = shape
             imageView.frame = CGRect(origin: .zero, size: fitted)
             contentSize = fitted
             updateMaximumZoom()
@@ -305,10 +308,24 @@ final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
         }
     }
 
+    /// The photo's shape: from the file, else from the picture shown.
+    private var shape: CGSize? {
+        sourceSize ?? image?.size
+    }
+
+    /// The file's shape has arrived (the picture's was a little off), or
+    /// the first picture: fitted anew, unzoomed at once, zoomed once the
+    /// zoom returns (`layoutSubviews`).
+    private func refitIfShapeChanged() {
+        guard shape != fittedShape else { return }
+        needsFit = true
+        setNeedsLayout()
+    }
+
     private func updateMaximumZoom() {
         let fitted = fittedSize()
         maximumZoomScale = PhotoViewerGeometry.maximumZoom(
-            sourceLongEdge: sourceLongEdge,
+            sourceLongEdge: sourceSize.map { max($0.width, $0.height) },
             fittedLongEdge: max(fitted.width, fitted.height),
             displayScale: traitCollection.displayScale
         )
@@ -321,11 +338,11 @@ final class ZoomingImageScrollView: UIScrollView, UIScrollViewDelegate, UIGestur
         CGRect(origin: .zero, size: bounds.size).inset(by: fitInsets)
     }
 
-    /// The image's size fitted into the fit area, keeping its aspect.
+    /// The photo's size fitted into the fit area, keeping its shape.
     private func fittedSize() -> CGSize {
         let area = fitArea
-        guard let image, area.width > 0, area.height > 0 else { return area.size }
-        return PhotoViewerGeometry.fitted(image.size, in: area).size
+        guard let shape, area.width > 0, area.height > 0 else { return area.size }
+        return PhotoViewerGeometry.fitted(shape, in: area).size
     }
 
     /// Places the image while it fits the fit area (also slightly zoomed)
